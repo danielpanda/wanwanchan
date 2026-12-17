@@ -115,6 +115,10 @@ export const DEFAULT_NOTIFY: NotifySettings = {
 
 export type PeekEdge = "right" | "left" | "top" | "bottom";
 
+export function normalizePeekEdge(v: unknown): PeekEdge {
+  return v === "left" || v === "top" || v === "bottom" || v === "right" ? v : "right";
+}
+
 export interface Settings {
   enabled: boolean;
   launchAtLogin: boolean;
@@ -189,13 +193,10 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function withDefaults(raw: Partial<Settings> | null | undefined): Settings {
   const r = (raw ?? {}) as Partial<Settings>;
-  const peekEdge = r.peekEdge === "left" || r.peekEdge === "top" || r.peekEdge === "bottom" || r.peekEdge === "right"
-    ? r.peekEdge
-    : DEFAULT_SETTINGS.peekEdge;
   return {
     ...DEFAULT_SETTINGS,
     ...r,
-    peekEdge,
+    peekEdge: normalizePeekEdge(r.peekEdge),
     position: { ...DEFAULT_SETTINGS.position, ...(r.position ?? {}) },
     agent: {
       ...DEFAULT_SETTINGS.agent,

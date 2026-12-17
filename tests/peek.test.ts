@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { normalizePeekEdge, peekComeOut, peekLayout } from "../src/pet/peek";
-import { withDefaults } from "../src/shared/types";
+import { peekComeOut, peekLayout } from "../src/pet/peek";
+import { normalizePeekEdge, withDefaults } from "../src/shared/types";
 
 describe("peekLayout", () => {
   const W = 1000, H = 800, cw = 100, ch = 80;

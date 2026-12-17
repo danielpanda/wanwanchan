@@ -112,14 +112,16 @@ export async function buildSprite(rawCfg: unknown, src: string): Promise<LoadedS
   return { cfg, img, cols: Math.max(1, Math.floor(img.naturalWidth / cfg.frameWidth)) };
 }
 
+/** Clamp to 0–3 quarter-turns clockwise. */
+export const quarterTurns = (rotate: number) => ((Math.round(rotate) % 4) + 4) % 4;
+
 /** Dest size after quarter-turn rotate; odd turns swap w/h (AC-PEEK-006). */
 export function rotatedDestSize(w: number, h: number, rotate: number): { dw: number; dh: number } {
-  const r = ((Math.round(rotate) % 4) + 4) % 4;
-  return r % 2 ? { dw: h, dh: w } : { dw: w, dh: h };
+  return quarterTurns(rotate) % 2 ? { dw: h, dh: w } : { dw: w, dh: h };
 }
 
 /** Worn accessories stay upright; skip them whenever peek rotation is active. */
-export const accessoriesOkForRotate = (rotate: number) => ((Math.round(rotate) % 4) + 4) % 4 === 0;
+export const accessoriesOkForRotate = (rotate: number) => quarterTurns(rotate) === 0;
 
 export function drawFrame(
   ctx: CanvasRenderingContext2D, sprite: LoadedSprite, frame: number,
@@ -132,7 +134,7 @@ export function drawFrame(
   ctx.imageSmoothingEnabled = cfg.smooth;
   ctx.imageSmoothingQuality = "high";
   if (sx + cfg.frameWidth > img.naturalWidth || sy + cfg.frameHeight > img.naturalHeight) return;
-  const r = ((Math.round(rotate) % 4) + 4) % 4;
+  const r = quarterTurns(rotate);
   ctx.save();
   if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
   if (r === 0) {

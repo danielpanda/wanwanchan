@@ -44,7 +44,3 @@ export function peekComeOut(edge: PeekEdge, W: number, H: number, cw: number, ch
       return { x: W - cw / 2 - 12, y: free.y, facing: -1 };
   }
 }
-
-export function normalizePeekEdge(v: unknown): PeekEdge {
-  return v === "left" || v === "top" || v === "bottom" || v === "right" ? v : "right";
-}
