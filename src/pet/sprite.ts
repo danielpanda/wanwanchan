@@ -112,9 +112,18 @@ export async function buildSprite(rawCfg: unknown, src: string): Promise<LoadedS
   return { cfg, img, cols: Math.max(1, Math.floor(img.naturalWidth / cfg.frameWidth)) };
 }
 
+/** Dest size after quarter-turn rotate; odd turns swap w/h (AC-PEEK-006). */
+export function rotatedDestSize(w: number, h: number, rotate: number): { dw: number; dh: number } {
+  const r = ((Math.round(rotate) % 4) + 4) % 4;
+  return r % 2 ? { dw: h, dh: w } : { dw: w, dh: h };
+}
+
+/** Worn accessories stay upright; skip them whenever peek rotation is active. */
+export const accessoriesOkForRotate = (rotate: number) => ((Math.round(rotate) % 4) + 4) % 4 === 0;
+
 export function drawFrame(
   ctx: CanvasRenderingContext2D, sprite: LoadedSprite, frame: number,
-  w: number, h: number, flip: boolean,
+  w: number, h: number, flip: boolean, rotate = 0,
 ) {
   const { cfg, img, cols } = sprite;
   const sx = (frame % cols) * cfg.frameWidth;
@@ -122,10 +131,17 @@ export function drawFrame(
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = cfg.smooth;
   ctx.imageSmoothingQuality = "high";
+  if (sx + cfg.frameWidth > img.naturalWidth || sy + cfg.frameHeight > img.naturalHeight) return;
+  const r = ((Math.round(rotate) % 4) + 4) % 4;
   ctx.save();
   if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-  if (sx + cfg.frameWidth <= img.naturalWidth && sy + cfg.frameHeight <= img.naturalHeight) {
+  if (r === 0) {
     ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, 0, 0, w, h);
+  } else {
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate((r * Math.PI) / 2);
+    const { dw, dh } = rotatedDestSize(w, h, r);
+    ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, -dw / 2, -dh / 2, dw, dh);
   }
   ctx.restore();
 }

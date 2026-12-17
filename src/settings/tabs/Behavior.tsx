@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keyboardPermission, openPrivacySettings, requestKeyboardPermission } from "../../shared/api";
-import { Group, Page, Row, Slider, Toggle } from "../ui";
+import { Group, Page, Row, Select, Slider, Toggle } from "../ui";
 import type { TabProps } from "./types";
 
 const fmtSecs = (v: number) => (v >= 60 ? `${Math.round(v / 6) / 10} min` : `${v} s`);
@@ -22,8 +22,21 @@ export function Behavior({ settings: s, update }: TabProps) {
         <Row label="Scroll reaction" desc="Plays the Scroll animation while you scroll a page (uses Typing if the character has none). Part of mouse interaction." />
       </Group>
       <Group title="Peek mode">
-        <Row label="Peek from the edge" desc="For videos and focus: hides at the right screen edge, stays quiet, and only comes out for reminders. Also in the menu bar.">
+        <Row label="Peek from the edge" desc="For videos and focus: hides at a screen edge, stays quiet, and only comes out for reminders. Also in the menu bar.">
           <Toggle value={s.peekMode} onChange={(v) => update({ peekMode: v })} />
+        </Row>
+        <Row label="Peek edge" desc="Which edge the character tucks into. Peek art is drawn peeking up from the bottom of the frame; the app rotates it to match.">
+          <Select
+            value={s.peekEdge}
+            disabled={!s.peekMode}
+            onChange={(v) => update({ peekEdge: v as "right" | "left" | "top" | "bottom" })}
+            options={[
+              { value: "right", label: "Right" },
+              { value: "left", label: "Left" },
+              { value: "top", label: "Top" },
+              { value: "bottom", label: "Bottom" },
+            ]}
+          />
         </Row>
       </Group>
       <Group title="Keyboard">

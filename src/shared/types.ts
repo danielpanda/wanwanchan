@@ -113,10 +113,16 @@ export const DEFAULT_NOTIFY: NotifySettings = {
   pinned: "",
 };
 
+export type PeekEdge = "right" | "left" | "top" | "bottom";
+
 export interface Settings {
   enabled: boolean;
   launchAtLogin: boolean;
   alwaysOnTop: boolean;
+  /** Manual Game Mode: drop always-on-top until turned off. */
+  gameMode: boolean;
+  /** When macOS Game Mode is detected, temporarily drop always-on-top. */
+  autoGameMode: boolean;
   monitor: string;
   character: string;
   scale: number;
@@ -135,6 +141,8 @@ export interface Settings {
   sleepAfter: number;
   /** Hide at the screen edge and only come out for reminders. */
   peekMode: boolean;
+  /** Which screen edge peek mode docks to. */
+  peekEdge: PeekEdge;
   agent: { enabled: boolean; port: number; agents: Record<AgentId, boolean> };
   notify: NotifySettings;
   focus: FocusSettings;
@@ -148,6 +156,8 @@ export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   launchAtLogin: false,
   alwaysOnTop: true,
+  gameMode: false,
+  autoGameMode: true,
   monitor: "",
   character: "cat",
   scale: 3,
@@ -164,6 +174,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sitAfter: 45,
   sleepAfter: 180,
   peekMode: false,
+  peekEdge: "right",
   agent: {
     enabled: false,
     port: 47321,
@@ -178,9 +189,13 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function withDefaults(raw: Partial<Settings> | null | undefined): Settings {
   const r = (raw ?? {}) as Partial<Settings>;
+  const peekEdge = r.peekEdge === "left" || r.peekEdge === "top" || r.peekEdge === "bottom" || r.peekEdge === "right"
+    ? r.peekEdge
+    : DEFAULT_SETTINGS.peekEdge;
   return {
     ...DEFAULT_SETTINGS,
     ...r,
+    peekEdge,
     position: { ...DEFAULT_SETTINGS.position, ...(r.position ?? {}) },
     agent: {
       ...DEFAULT_SETTINGS.agent,
