@@ -135,16 +135,14 @@ export function drawFrame(
   ctx.imageSmoothingQuality = "high";
   if (sx + cfg.frameWidth > img.naturalWidth || sy + cfg.frameHeight > img.naturalHeight) return;
   const r = quarterTurns(rotate);
+  const { dw, dh } = rotatedDestSize(w, h, r);
   ctx.save();
-  if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-  if (r === 0) {
-    ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, 0, 0, w, h);
-  } else {
-    ctx.translate(w / 2, h / 2);
-    ctx.rotate((r * Math.PI) / 2);
-    const { dw, dh } = rotatedDestSize(w, h, r);
-    ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, -dw / 2, -dh / 2, dw, dh);
-  }
+  // Quarter-turns clockwise about the canvas centre, with the flip applied to the art first. Flipping the
+  // turned image instead would mirror the turn and point a peeking head out of the desktop.
+  ctx.translate(w / 2, h / 2);
+  if (r) ctx.rotate((r * Math.PI) / 2);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
 
