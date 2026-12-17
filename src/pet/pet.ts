@@ -16,7 +16,7 @@ import { Panel } from "./panel";
 import {
   AGENT_ANIM, aggregateAgents, PRIORITY, StateMachine, TypingMeter, type AgentStateName,
 } from "./fsm";
-import { peekComeOut, peekLayout } from "./peek";
+import { peekClamp, peekComeOut, peekLayout } from "./peek";
 import {
   accessoriesOkForRotate, buildSprite, builtinCharacters, drawFrame, hasAnim, loadBuiltin, loadBuiltinCat, missingStates, resolveAnim, type LoadedSprite, type ResolvedAnim,
 } from "./sprite";
@@ -254,11 +254,8 @@ export async function startPet() {
 
   function clampPos() {
     if (settings.peekMode) {
-      const d = dock();
-      const minX = Math.min(cw / 2, d.x), maxX = Math.max(W - cw / 2, d.x);
-      const minY = Math.min(ch, d.y), maxY = Math.max(H, d.y);
-      x = Math.min(Math.max(x, minX), maxX);
-      y = Math.min(Math.max(y, minY), maxY);
+      const c = peekClamp(dock(), W, H, cw, ch, x, y);
+      x = c.x; y = c.y;
     } else {
       x = Math.min(Math.max(x, cw / 2), Math.max(cw / 2, W - cw / 2));
       y = Math.min(Math.max(y, ch), Math.max(ch, H));

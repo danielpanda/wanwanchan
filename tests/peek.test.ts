@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { peekComeOut, peekLayout } from "../src/pet/peek";
+import { peekClamp, peekComeOut, peekLayout } from "../src/pet/peek";
 import { normalizePeekEdge, withDefaults } from "../src/shared/types";
 
 describe("peekLayout", () => {
@@ -26,6 +26,26 @@ describe("peekLayout", () => {
     expect(peekComeOut("left", W, H, cw, ch, free).x).toBeGreaterThan(0);
     expect(peekComeOut("top", W, H, cw, ch, free).y).toBeGreaterThan(ch * 0.4);
     expect(peekComeOut("bottom", W, H, cw, ch, free).y).toBeLessThan(H + ch * 0.6);
+  });
+});
+
+describe("peekClamp", () => {
+  const W = 1000, H = 800, cw = 100, ch = 80;
+
+  it("keeps every edge's dock point reachable", () => {
+    for (const edge of ["right", "left", "top", "bottom"] as const) {
+      const d = peekLayout(edge, W, H, cw, ch, { x: 500, y: 700 });
+      expect(peekClamp(d, W, H, cw, ch, d.x, d.y), edge).toEqual({ x: d.x, y: d.y });
+    }
+  });
+
+  it("clamps on both axes: the docked axis may run past the screen, the other one keeps the free range", () => {
+    const right = peekLayout("right", W, H, cw, ch, { x: 500, y: 700 });
+    expect(peekClamp(right, W, H, cw, ch, 5000, -5000)).toEqual({ x: right.x, y: ch });
+    expect(peekClamp(right, W, H, cw, ch, -5000, 5000)).toEqual({ x: cw / 2, y: H });
+    const top = peekLayout("top", W, H, cw, ch, { x: 500, y: 700 });
+    expect(peekClamp(top, W, H, cw, ch, -5000, -5000)).toEqual({ x: cw / 2, y: top.y });
+    expect(peekClamp(top, W, H, cw, ch, 5000, 5000)).toEqual({ x: W - cw / 2, y: H });
   });
 });
 

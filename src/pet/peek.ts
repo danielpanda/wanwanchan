@@ -30,6 +30,14 @@ export function peekLayout(edge: PeekEdge, W: number, H: number, cw: number, ch:
   }
 }
 
+/** Clamp for peek mode: the free range on both axes, widened so the dock point itself stays reachable. */
+export function peekClamp(d: { x: number; y: number }, W: number, H: number, cw: number, ch: number, x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.min(Math.max(x, Math.min(cw / 2, d.x)), Math.max(W - cw / 2, d.x)),
+    y: Math.min(Math.max(y, Math.min(ch, d.y)), Math.max(H, d.y)),
+  };
+}
+
 /** Interior point used when coming out for a reminder, still near the docked edge. */
 export function peekComeOut(edge: PeekEdge, W: number, H: number, cw: number, ch: number, free: { x: number; y: number }): { x: number; y: number; facing: 1 | -1 } {
   switch (edge) {
