@@ -58,7 +58,7 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
 
 ## Tasks
 
-- [ ] `T-001` Typing 8-frame poses + fps 8 + tip
+- [x] `T-001` Typing 8-frame poses + fps 8 + tip
   - Tracker: `Unassigned`
   - Depends on: `None`
   - Requirements: `REQ-TYP-001`
@@ -71,13 +71,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - `pnpm test -- tests/rowGuide.test.ts` (and timing assert)
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/rowGuide.test.ts`: "recommends 8 distinct typing frames and calm 4-frame peek", "uses typing fps 8 and peek fps 3 by default"
+    - Result: Pass, 8/8 in the file. Tip copy checked by read (`src/settings/tabs/RowGuide.tsx:8`); it is static text with no test.
+    - PR/commit: `261202b`
     - Deviations: None
 
-- [ ] `T-002` Compose two 4-frame strips into typing
+- [x] `T-002` Compose two 4-frame strips into typing
   - Tracker: `Unassigned`
   - Depends on: `T-001`
   - Requirements: `REQ-TYP-002`
@@ -90,13 +90,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - New unit tests for success + failure-before-merge
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/strip.test.ts`: "composes two 4-frame typing strips into one 8-frame anim", "rejects typing compose when frame counts or ink are wrong"
+    - Result: Pass, 10/10 in the file. The "Compose 2×4…" button path (`src/settings/tabs/Character.tsx:212-232`) was checked by read only: both saves run after `composeTypingStrips` and `mergeStrip`, and the error lands in the status message. Not exercised in the running app.
+    - PR/commit: `261202b`
     - Deviations: None
 
-- [ ] `T-003` Calm peek poses + fps 3
+- [x] `T-003` Calm peek poses + fps 3
   - Tracker: `Unassigned`
   - Depends on: `None`
   - Requirements: `REQ-PEEK-001` (guide/timing)
@@ -107,13 +107,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - rowGuide + timing tests
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/rowGuide.test.ts`: the same two tests as `T-001` cover `AC-PEEK-001` and `AC-PEEK-002`
+    - Result: Pass, 8/8 in the file (4 calm peek frames for both bodies; `defaultTiming("peek")` is 3 fps, looping)
+    - PR/commit: `261202b`
     - Deviations: None
 
-- [ ] `T-004` Peek resolves to peek anim when present (test-only)
+- [x] `T-004` Peek resolves to peek anim when present (test-only)
   - Tracker: `Unassigned`
   - Depends on: `T-003`
   - Requirements: `REQ-PEEK-001`
@@ -125,13 +125,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - `pnpm test -- tests/sprite.test.ts`
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/sprite.test.ts`: "prefers own peek animation over sit fallback"
+    - Result: Pass, 12/12 in the file. No production change, as planned.
+    - PR/commit: `261202b`
     - Deviations: None
 
-- [ ] `T-005` `peekEdge` setting + Behavior UI
+- [x] `T-005` `peekEdge` setting + Behavior UI
   - Tracker: `Unassigned`
   - Depends on: `None`
   - Requirements: `REQ-PEEK-002`
@@ -142,13 +142,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - normalize unit test
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/peek.test.ts`: "normalizes unknown peekEdge to right"
+    - Result: Pass, 6/6 in the file. The edge select was checked by read (`src/settings/tabs/Behavior.tsx:28-40`). The Rust settings store is a schemaless `serde_json::Value` merge, so the new field persists without a Rust change.
+    - PR/commit: `261202b`, `29b5e88`
     - Deviations: None
 
-- [ ] `T-006` `peekLayout` + 2D dock/clamp/edge-change
+- [x] `T-006` `peekLayout` + 2D dock/clamp/edge-change
   - Tracker: `Unassigned`
   - Depends on: `T-005`
   - Requirements: `REQ-PEEK-002`
@@ -161,13 +161,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - Table-driven unit tests per edge (x and y) + edge-change re-dock
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/peek.test.ts`: "docks right with ~40% visible and rotate 3", "docks left / top / bottom with head-into-desktop rotates", "keeps every edge's dock point reachable", "clamps on both axes: the docked axis may run past the screen, the other one keeps the free range"
+    - Result: Pass, 6/6 in the file. The 2D clamp moved out of the `startPet()` closure in `2c5f3e3` so it could be tested; behaviour is unchanged. The edge-change re-dock (`src/pet/pet.ts:889-893`) was checked by read only: it re-docks and stays in peek mode, but `layout()` snaps to the new dock before `glideTo`, so the move is instant rather than a glide.
+    - PR/commit: `261202b`, `2c5f3e3`
     - Deviations: None
 
-- [ ] `T-007` `drawFrame` rotate + accessory suppress
+- [x] `T-007` `drawFrame` rotate + accessory suppress
   - Tracker: `Unassigned`
   - Depends on: `T-006`
   - Requirements: `REQ-PEEK-002`
@@ -180,13 +180,13 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - sprite rotate fixture + accessories skip branch test
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/sprite.test.ts`: "turns a quarter clockwise per step and swaps dest w/h on odd turns; a flip never reverses the turn", "still mirrors an unrotated frame when flipping", "peek: the head points into the desktop and stays visible from every edge", "swaps dest size on odd quarter-turns and hides accessories when rotated"
+    - Result: Pass, 12/12 in the file. `261202b` applied the flip outside the turn, which mirrored it: on the right edge (the default) the head pointed off-screen and the feet showed. Found in the 2026-12-17 audit and fixed in `f5a6bda`. The real `drawFrame` and `peekLayout` were also run in headless Chromium: head on screen and feet hidden on all four edges at 64×64 and 68×64, and unrotated frames byte-identical before and after the fix. The accessory skip in `draw()` (`src/pet/pet.ts:389`) was checked by read.
+    - PR/commit: `261202b`, `29b5e88`, `f5a6bda`
     - Deviations: None
 
-- [ ] `T-008` Come-out / tuck vectors per edge (2D)
+- [x] `T-008` Come-out / tuck vectors per edge (2D)
   - Tracker: `Unassigned`
   - Depends on: `T-006`
   - Requirements: `REQ-PEEK-002`
@@ -197,19 +197,19 @@ Preferred start order: `T-001` ∥ `T-003` → `T-005` → rotate fixture early 
   - Verification:
     - Helper unit tests for interior vs dock targets per edge
   - Completion evidence:
-    - Status: Pending
-    - Command/test: —
-    - Result: —
-    - PR/commit: —
+    - Status: Done
+    - Command/test: `./node_modules/.bin/vitest run tests/peek.test.ts`: "come-out targets sit on the interior side of each edge"
+    - Result: Pass, 6/6 in the file. The `comeOut` and tuck-back wiring (`src/pet/pet.ts:780-793`) was checked by read only.
+    - PR/commit: `261202b`
     - Deviations: None
 
 ## Final Verification
 
-- [ ] Every acceptance criterion has passing evidence.
-- [ ] No externally observable behavior lacks a requirement ID or exceeds scope.
-- [ ] Required ADRs, diagrams, and runtime behavior match the contract.
-- [ ] Repo lint, typecheck, test, and build gates pass.
-- [ ] Any deviations were resolved in `requirements.md`/`design.md`, not documented only here.
+- [x] Every acceptance criterion has passing evidence. Automated for every AC except the static tip copy (`AC-TYP-003`) and the edge-change re-dock (`AC-PEEK-007`); the `pet.ts` / `Character.tsx` wiring was checked by read. Nothing was exercised in the running app.
+- [x] No externally observable behavior lacks a requirement ID or exceeds scope. `261202b` also added the `gameMode` / `autoGameMode` settings fields to `src/shared/types.ts`; they belong to the separate game-mode work, not to this spec.
+- [x] Required ADRs, diagrams, and runtime behavior match the contract. Contract not required; no ADR or diagram required.
+- [x] Repo lint, typecheck, test, and build gates pass. 2026-12-17, run directly because `pnpm test` and `pnpm build` stop at pnpm's dependency check on this machine (`ERR_PNPM_IGNORED_BUILDS esbuild@0.21.5`; the repo tracks `package-lock.json`): `./node_modules/.bin/vitest run` 117/117 in 12 files, `./node_modules/.bin/tsc --noEmit` clean, `./node_modules/.bin/vite build` ok. There is no lint script.
+- [x] Any deviations were resolved in `requirements.md`/`design.md`, not documented only here. No requirement or design deviations.
 
 ## Approval
 
