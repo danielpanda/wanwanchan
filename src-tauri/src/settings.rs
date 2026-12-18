@@ -15,6 +15,8 @@ pub fn defaults() -> Value {
         "enabled": true,
         "launchAtLogin": false,
         "alwaysOnTop": true,
+        "gameMode": false,
+        "autoGameMode": true,
         "monitor": "",
         "character": "cat",
         "scale": 3,

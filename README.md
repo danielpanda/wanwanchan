@@ -35,7 +35,9 @@ npm run release        # same, and prints the sha256 for the Homebrew cask
 npm run assets         # regenerate the default dog, app icon and tray icon
 ```
 
-Relaunching the app (Finder/Spotlight) opens Settings. The menu bar icon has Show/Hide, Always on Top, Jump, Reset Position, Settings and Quit.
+Relaunching the app (Finder/Spotlight) opens Settings. The menu bar icon has Show/Hide, Always on Top, Game Mode, Jump, Reset Position, Settings and Quit.
+
+**Game Mode** drops always-on-top so the pet stops covering your game. Turn it on from the menu bar / Settings, or leave **Auto Game Mode** on (default) to follow macOS Game Mode for fullscreen native games. Many Steam/Wine titles never trigger system Game Mode — use the manual toggle for those.
 
 ## Permissions
 
