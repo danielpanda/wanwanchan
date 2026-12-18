@@ -12,6 +12,12 @@ export function General({ settings: s, update }: TabProps) {
         <Row label="Show character" desc="Also available from the menu bar icon."><Toggle value={s.enabled} onChange={(v) => update({ enabled: v })} /></Row>
         <Row label="Launch at login"><Toggle value={s.launchAtLogin} onChange={(v) => update({ launchAtLogin: v })} /></Row>
         <Row label="Always on top" desc="Keep the character above other windows."><Toggle value={s.alwaysOnTop} onChange={(v) => update({ alwaysOnTop: v })} /></Row>
+        <Row label="Game Mode" desc="Turn off always-on-top so the character stays behind your game. Also in the menu bar.">
+          <Toggle value={s.gameMode} onChange={(v) => update({ gameMode: v })} />
+        </Row>
+        <Row label="Auto Game Mode" desc="Detect macOS Game Mode (fullscreen native games) and drop always-on-top automatically. Steam/Wine games often need the manual toggle.">
+          <Toggle value={s.autoGameMode} onChange={(v) => update({ autoGameMode: v })} />
+        </Row>
         <Row label="Display" desc="The monitor your character lives on.">
           <Select
             value={s.monitor}

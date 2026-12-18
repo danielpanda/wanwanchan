@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newImg, type Img } from "../src/shared/imageprep";
-import { chromaKey, composeSheet, detectFrameCount, splitStrip } from "../src/shared/strip";
+import { chromaKey, composeSheet, composeTypingStrips, detectFrameCount, frameHasInk, splitStrip } from "../src/shared/strip";
 
 const px = (img: Img, x: number, y: number) => Array.from(img.d.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4));
 const fill = (img: Img, x0: number, y0: number, w: number, h: number, c: number[]) => {
@@ -84,5 +84,30 @@ describe("strip import", () => {
     expect(out.animations.jump).toEqual({ start: 2, count: 1, fps: 10, loop: false });
     expect(px(out.sheet, 1, 7)[3]).toBe(255); // idle frame 0 sits on the floor, centred
     expect(px(out.sheet, 1, 3)[3]).toBe(0);
+  });
+
+  it("composes two 4-frame typing strips into one 8-frame anim", () => {
+    const mk = () => {
+      const f = newImg(4, 4);
+      fill(f, 1, 1, 2, 2, [10, 20, 30, 255]);
+      return f;
+    };
+    const a = Array.from({ length: 4 }, mk);
+    const b = Array.from({ length: 4 }, mk);
+    const anim = composeTypingStrips(a, b);
+    expect(anim.name).toBe("typing");
+    expect(anim.frames).toHaveLength(8);
+    expect(anim.fps).toBe(8);
+    expect(anim.loop).toBe(true);
+  });
+
+  it("rejects typing compose when frame counts or ink are wrong", () => {
+    const ink = newImg(4, 4);
+    fill(ink, 0, 0, 4, 4, [1, 2, 3, 255]);
+    const blank = newImg(4, 4);
+    expect(() => composeTypingStrips([ink, ink, ink], [ink, ink, ink, ink])).toThrow(/exactly 4/);
+    expect(() => composeTypingStrips([ink, ink, ink, ink], [ink, ink, ink, blank])).toThrow(/empty/);
+    expect(frameHasInk(blank)).toBe(false);
+    expect(frameHasInk(ink)).toBe(true);
   });
 });

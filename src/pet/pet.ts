@@ -16,8 +16,9 @@ import { Panel } from "./panel";
 import {
   AGENT_ANIM, aggregateAgents, PRIORITY, StateMachine, TypingMeter, type AgentStateName,
 } from "./fsm";
+import { peekClamp, peekComeOut, peekLayout } from "./peek";
 import {
-  buildSprite, builtinCharacters, drawFrame, hasAnim, loadBuiltin, loadBuiltinCat, missingStates, resolveAnim, type LoadedSprite, type ResolvedAnim,
+  accessoriesOkForRotate, buildSprite, builtinCharacters, drawFrame, hasAnim, loadBuiltin, loadBuiltinCat, missingStates, resolveAnim, type LoadedSprite, type ResolvedAnim,
 } from "./sprite";
 
 const AGENT_STALE_MS = 30 * 60_000;
@@ -91,7 +92,7 @@ export async function startPet() {
   let bondTimer: number | undefined;
   let stay = false; // "sit & stay" requested by the user
   let lingerAt = Infinity;
-  let lunge: { x0: number; x1: number; start: number; dur: number } | null = null;
+  let lunge: { x0: number; y0: number; x1: number; y1: number; start: number; dur: number } | null = null;
   let clicks: number[] = [];
   let energy = { v: 0.6, t: performance.now() };
   let quirkTimer: number | undefined, hoverTimer: number | undefined;
@@ -238,16 +239,27 @@ export async function startPet() {
       canvas.width = Math.max(1, Math.round(cw * dpr)); canvas.height = Math.max(1, Math.round(ch * dpr));
     }
     lastDrawKey = ""; lastTransform = "";
-    x = peeking() ? peekX() : W * pos.x; y = H * pos.y;
+    if (peeking()) {
+      const d = dock();
+      x = d.x; y = d.y; facing = d.facing;
+    } else {
+      x = W * pos.x; y = H * pos.y;
+    }
     clampPos(); place(); wake();
   }
 
-  /** Peek mode: tucked into the right screen edge, about 40% visible. */
-  const peekX = () => W + cw * 0.1;
+  const freePos = () => ({ x: W * pos.x, y: H * pos.y });
+  const dock = () => peekLayout(settings.peekEdge, W, H, cw, ch, freePos());
+  const peekRotate = () => (peeking() ? dock().rotate : 0);
 
   function clampPos() {
-    x = Math.min(Math.max(x, cw / 2), Math.max(cw / 2, settings.peekMode ? peekX() : W - cw / 2));
-    y = Math.min(Math.max(y, ch), Math.max(ch, H));
+    if (settings.peekMode) {
+      const c = peekClamp(dock(), W, H, cw, ch, x, y);
+      x = c.x; y = c.y;
+    } else {
+      x = Math.min(Math.max(x, cw / 2), Math.max(cw / 2, W - cw / 2));
+      y = Math.min(Math.max(y, ch), Math.max(ch, H));
+    }
   }
 
   const dancing = () => musicOn && settings.musicDance && !dragging && sm.current(performance.now()).key === "music";
@@ -366,13 +378,17 @@ export async function startPet() {
     if (!sprite || !anim) return;
     const frame = frameIndex(now);
     const flip = facing < 0;
+    const rotate = peekRotate();
     const worn = wornAccessories();
-    const key = `${anim.name}|${frame}|${flip}|${canvas.width}|${worn.join(",")}`;
+    const key = `${anim.name}|${frame}|${flip}|${rotate}|${canvas.width}|${worn.join(",")}`;
     if (key === lastDrawKey) return;
     lastDrawKey = key;
-    drawFrame(ctx, sprite, frame, canvas.width, canvas.height, flip);
+    drawFrame(ctx, sprite, frame, canvas.width, canvas.height, flip, rotate);
     const anchor = sprite.cfg.anchors?.[frame];
-    if (worn.length && anchor) drawAccessories(ctx, worn, anchor, canvas.width / sprite.cfg.frameWidth, canvas.width, flip);
+    // Anchors are upright bottom-baseline; skip accessories while a peek rotation is active.
+    if (worn.length && anchor && accessoriesOkForRotate(rotate)) {
+      drawAccessories(ctx, worn, anchor, canvas.width / sprite.cfg.frameWidth, canvas.width, flip);
+    }
   }
 
   function step(now: number) {
@@ -384,7 +400,9 @@ export async function startPet() {
 
     if (lunge) {
       const t = Math.min(1, (now - lunge.start) / lunge.dur);
-      x = lunge.x0 + (lunge.x1 - lunge.x0) * (1 - (1 - t) * (1 - t));
+      const e = 1 - (1 - t) * (1 - t);
+      x = lunge.x0 + (lunge.x1 - lunge.x0) * e;
+      y = lunge.y0 + (lunge.y1 - lunge.y0) * e;
       if (t >= 1) { lunge = null; persistPosition(); }
       clampPos();
     }
@@ -576,7 +594,7 @@ export async function startPet() {
     const now = performance.now();
     const dir = x < W * 0.2 ? 1 : x > W * 0.8 ? -1 : Math.random() < 0.5 ? -1 : 1;
     facing = dir === 1 ? 1 : -1;
-    lunge = { x0: x, x1: Math.min(Math.max(x + dir * rand(50, 90), cw / 2), W - cw / 2), start: now, dur: 600 };
+    lunge = { x0: x, y0: y, x1: Math.min(Math.max(x + dir * rand(50, 90), cw / 2), W - cw / 2), y1: y, start: now, dur: 600 };
     doJump(now);
     bump(0.1);
     wake();
@@ -711,7 +729,10 @@ export async function startPet() {
       persistPosition();
       document.body.style.cursor = "grab";
       markActivity(now);
-      if (peeking()) glide(peekX());
+      if (peeking()) {
+        const d = dock();
+        glideTo(d.x, d.y, d.facing);
+      }
       wake();
       scheduleWander();
     } else if (settings.mouseInteraction) {
@@ -732,25 +753,43 @@ export async function startPet() {
   window.addEventListener("blur", () => { window.setTimeout(() => { if (panel.visible && !document.hasFocus()) panel.hide(); }, 200); });
 
   // ---------------------------------------------------------------- peek mode
-  function glide(to: number) {
-    lunge = { x0: x, x1: to, start: performance.now(), dur: 700 };
-    facing = to >= x ? 1 : -1;
+  function glideTo(toX: number, toY: number, face?: 1 | -1) {
+    lunge = { x0: x, y0: y, x1: toX, y1: toY, start: performance.now(), dur: 700 };
+    if (face) facing = face;
+    else if (Math.abs(toX - x) > 1) facing = toX >= x ? 1 : -1;
     wake();
   }
 
   function setPeek(on: boolean) {
     peekOut = false;
     moveTarget = null; sm.release("move");
-    if (on) { sm.hold("peek", "peek", PRIORITY.stay); glide(peekX()); window.setTimeout(() => { facing = -1; lastDrawKey = ""; wake(); }, 750); }
-    else { sm.release("peek"); glide(W * pos.x); scheduleWander(); }
+    if (on) {
+      const d = dock();
+      sm.hold("peek", "peek", PRIORITY.stay);
+      glideTo(d.x, d.y, d.facing);
+      window.setTimeout(() => { facing = dock().facing; lastDrawKey = ""; wake(); }, 750);
+    } else {
+      sm.release("peek");
+      const f = freePos();
+      glideTo(f.x, f.y);
+      scheduleWander();
+    }
   }
 
   /** Peek mode: step out for a reminder, then tuck back in. */
   function comeOut(out: boolean) {
     if (!settings.peekMode || peekOut === out) return;
     peekOut = out;
-    if (out) { sm.release("peek"); glide(W - cw / 2 - 12); facing = -1; }
-    else { sm.hold("peek", "peek", PRIORITY.stay); glide(peekX()); window.setTimeout(() => { facing = -1; lastDrawKey = ""; wake(); }, 750); }
+    if (out) {
+      const c = peekComeOut(settings.peekEdge, W, H, cw, ch, freePos());
+      sm.release("peek");
+      glideTo(c.x, c.y, c.facing);
+    } else {
+      const d = dock();
+      sm.hold("peek", "peek", PRIORITY.stay);
+      glideTo(d.x, d.y, d.facing);
+      window.setTimeout(() => { facing = dock().facing; lastDrawKey = ""; wake(); }, 750);
+    }
   }
 
   // ---------------------------------------------------------------- agents
@@ -837,10 +876,21 @@ export async function startPet() {
     const posChanged = Math.abs(next.position.x - pos.x) > 1e-4 || Math.abs(next.position.y - pos.y) > 1e-4;
     if (posChanged) pos = { ...next.position };
     if (next.peekMode !== prev.peekMode || first) {
-      const before = x;
+      const before = { x, y };
       layout();
-      if (next.peekMode) { x = first ? peekX() : before; setPeek(true); }
-      else if (!first) { x = before; setPeek(false); }
+      if (next.peekMode) {
+        if (first) { const d = dock(); x = d.x; y = d.y; }
+        else { x = before.x; y = before.y; }
+        setPeek(true);
+      } else if (!first) {
+        x = before.x; y = before.y;
+        setPeek(false);
+      }
+    } else if (next.peekMode && next.peekEdge !== prev.peekEdge) {
+      layout();
+      const d = dock();
+      glideTo(d.x, d.y, d.facing);
+      lastDrawKey = "";
     } else layout();
     if (!wasRunning || first) resume();
     anim = sprite ? resolveAnim(sprite.cfg, state, next.fps) : null;

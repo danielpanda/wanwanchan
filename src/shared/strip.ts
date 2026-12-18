@@ -158,6 +158,28 @@ export function composeSheet(anims: StripAnim[]): { sheet: Img; frameWidth: numb
 /** Default timing per state for a freshly imported row. */
 export function defaultTiming(state: string): { fps: number; loop: boolean } {
   const once = ["jump", "drop", "stretch", "yawn"];
-  const fps: Record<string, number> = { idle: 4, sleep: 2, sit: 3, walk: 8, run: 12, typing: 10, scroll: 8, jump: 10, drop: 8, happy: 6, thinking: 4, yawn: 4, stretch: 5 };
+  const fps: Record<string, number> = { idle: 4, sleep: 2, sit: 3, walk: 8, run: 12, typing: 8, peek: 3, scroll: 8, jump: 10, drop: 8, happy: 6, thinking: 4, yawn: 4, stretch: 5 };
   return { fps: fps[state] ?? 6, loop: !once.includes(state) };
+}
+
+/** True when the frame has enough opaque pixels to count as real art (blank splits are rejected). */
+export function frameHasInk(img: Img, min = 4): boolean {
+  let n = 0;
+  for (let i = 3; i < img.d.length; i += 4) if (img.d[i] > 16 && ++n >= min) return true;
+  return false;
+}
+
+/**
+ * Join two 4-frame typing halves into one 8-frame StripAnim.
+ * Validates counts and ink **before** the caller merges into the sheet (fail closed).
+ */
+export function composeTypingStrips(a: Img[], b: Img[]): StripAnim {
+  if (a.length !== 4 || b.length !== 4) {
+    throw new Error(`Typing compose needs two strips of exactly 4 frames each (got ${a.length} + ${b.length}).`);
+  }
+  const frames = [...a, ...b];
+  if (frames.some((f) => !frameHasInk(f))) {
+    throw new Error("Typing compose failed: one or more frames look empty. Check both strips.");
+  }
+  return { name: "typing", frames, ...defaultTiming("typing") };
 }

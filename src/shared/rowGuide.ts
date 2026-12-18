@@ -57,11 +57,15 @@ export const ROW_POSES: Record<PetState, { motion: string; frames: string[] }> =
     "head tilted to one side, one ear raised",
     "head turned toward the viewer again",
   ] },
-  typing: { motion: "sitting, tapping with the front paws as if typing on a keyboard (no keyboard drawn)", frames: [
-    "left front paw raised, right paw down, focused eyes",
-    "both front paws down",
-    "right front paw raised, left paw down",
-    "both front paws down, tiny satisfied smile",
+  typing: { motion: "sitting, tapping with the front paws as if typing on a keyboard (no keyboard drawn), smooth 8-frame loop", frames: [
+    "left front paw raised mid-tap, right paw resting, focused eyes",
+    "left paw just touching down, right paw still, slight lean left",
+    "both front paws resting briefly, neutral face",
+    "right front paw starting to lift, left paw down",
+    "right front paw raised mid-tap, left paw resting, focused eyes",
+    "right paw just touching down, left paw still, slight lean right",
+    "both paws resting, tiny satisfied smile",
+    "left paw beginning to lift again, easing toward the first pose",
   ] },
   jump: { motion: "one jump in place: crouch, take off, mid-air, land", frames: [
     "crouching low, legs bent, ears back, ready to spring",
@@ -133,11 +137,11 @@ export const ROW_POSES: Record<PetState, { motion: string; frames: string[] }> =
     "the scroll unrolled further, reading it",
     "paws rolling the scroll back up",
   ] },
-  peek: { motion: "crouching low, peeking curiously with big eyes", frames: [
-    "hiding low, only the top of the head and the eyes peeking up",
-    "head rising slightly, big curious eyes",
-    "head tilted, ears perked",
-    "lowering back down",
+  peek: { motion: "hiding at the edge, barely moving, slow calm head bob and an occasional blink (authored as peeking up from the bottom of the frame)", frames: [
+    "mostly hidden below the cell, only the top of the head and calm eyes peeking up",
+    "head bobbed up by one or two pixels, eyes open, still calm",
+    "same pose with a slow blink, eyes half closed",
+    "eyes open again, head easing back toward the first pose",
   ] },
 };
 
@@ -175,11 +179,21 @@ export const BIPED_POSES: Partial<Record<PetState, { motion: string; frames: str
     "chest at its highest, peaceful face",
     "chest lowering again",
   ] },
-  typing: { motion: "sitting, typing with both hands as if on a keyboard (no keyboard drawn)", frames: [
-    "left hand raised, right hand down, focused eyes",
-    "both hands down",
-    "right hand raised, left hand down",
-    "both hands down, tiny satisfied smile",
+  typing: { motion: "sitting, typing with both hands as if on a keyboard (no keyboard drawn), smooth 8-frame loop", frames: [
+    "left hand raised mid-tap, right hand resting, focused eyes",
+    "left hand just touching down, right hand still, slight lean left",
+    "both hands resting briefly, neutral face",
+    "right hand starting to lift, left hand down",
+    "right hand raised mid-tap, left hand resting, focused eyes",
+    "right hand just touching down, left hand still, slight lean right",
+    "both hands resting, tiny satisfied smile",
+    "left hand beginning to lift again, easing toward the first pose",
+  ] },
+  peek: { motion: "hiding at the edge, barely moving, slow calm head bob and an occasional blink (authored as peeking up from the bottom of the frame)", frames: [
+    "mostly hidden below the cell, only the top of the head and calm eyes peeking up",
+    "head bobbed up by one or two pixels, eyes open, still calm",
+    "same pose with a slow blink, eyes half closed",
+    "eyes open again, head easing back toward the first pose",
   ] },
   jump: { motion: "one jump in place on two legs: crouch, take off, mid-air, land", frames: [
     "crouching, knees bent, arms swung back, ready to spring",

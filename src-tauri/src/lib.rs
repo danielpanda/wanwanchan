@@ -1,5 +1,6 @@
 mod agents;
 mod characters;
+mod game;
 mod input;
 mod integrations;
 mod media;
@@ -19,6 +20,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 struct Tray {
     show: CheckMenuItem<tauri::Wry>,
     on_top: CheckMenuItem<tauri::Wry>,
+    game_mode: CheckMenuItem<tauri::Wry>,
 }
 
 #[derive(Default)]
@@ -53,13 +55,26 @@ pub fn refit(app: &AppHandle) {
     let s = app.state::<SettingsStore>().get();
     if let Some(pet) = app.get_webview_window("pet") {
         fit_pet(app, &pet, &s);
-        raise(app, &pet, bool_of(&s, "alwaysOnTop", true));
+        raise(app, &pet, game::effective_on_top(&s));
     }
 }
 
 fn raise(app: &AppHandle, pet: &WebviewWindow, top: bool) {
     if let Ok(ptr) = pet.ns_window() {
         input::harden_window(app, ptr as usize, top);
+    }
+}
+
+/// Apply the current effective always-on-top level (settings + Game Mode).
+pub fn apply_on_top(app: &AppHandle, s: &Value) {
+    let top = game::effective_on_top(s);
+    if let Some(pet) = app.get_webview_window("pet") {
+        let _ = pet.set_always_on_top(top);
+        raise(app, &pet, top);
+    }
+    if let Some(t) = app.state::<Runtime>().tray.lock().unwrap().as_ref() {
+        let _ = t.on_top.set_checked(bool_of(s, "alwaysOnTop", true));
+        let _ = t.game_mode.set_checked(bool_of(s, "gameMode", false));
     }
 }
 
@@ -73,13 +88,13 @@ fn create_pet(app: &AppHandle, s: &Value) -> tauri::Result<()> {
         .skip_taskbar(true)
         .focused(false)
         .visible(false)
-        .always_on_top(bool_of(s, "alwaysOnTop", true))
+        .always_on_top(game::effective_on_top(s))
         .visible_on_all_workspaces(true)
         .accept_first_mouse(true)
         .build()?;
     let _ = pet.set_ignore_cursor_events(true);
     fit_pet(app, &pet, s);
-    raise(app, &pet, bool_of(s, "alwaysOnTop", true));
+    raise(app, &pet, game::effective_on_top(s));
     if bool_of(s, "enabled", true) {
         let _ = pet.show();
     }
@@ -138,8 +153,9 @@ fn apply(app: &AppHandle, s: &Value) {
     let rt = app.state::<Runtime>();
     let enabled = bool_of(s, "enabled", true);
     if let Some(pet) = app.get_webview_window("pet") {
-        let _ = pet.set_always_on_top(bool_of(s, "alwaysOnTop", true));
-        raise(app, &pet, bool_of(s, "alwaysOnTop", true));
+        let top = game::effective_on_top(s);
+        let _ = pet.set_always_on_top(top);
+        raise(app, &pet, top);
         if enabled {
             fit_pet(app, &pet, s);
             let _ = pet.show();
@@ -189,6 +205,7 @@ fn apply(app: &AppHandle, s: &Value) {
     if let Some(t) = rt.tray.lock().unwrap().as_ref() {
         let _ = t.show.set_checked(enabled);
         let _ = t.on_top.set_checked(bool_of(s, "alwaysOnTop", true));
+        let _ = t.game_mode.set_checked(bool_of(s, "gameMode", false));
     };
 }
 
@@ -491,6 +508,7 @@ fn open_characters_dir(app: AppHandle) -> Result<(), String> {
 fn build_tray(app: &AppHandle, s: &Value) -> tauri::Result<()> {
     let show = CheckMenuItem::with_id(app, "toggle", "Show Character", true, bool_of(s, "enabled", true), None::<&str>)?;
     let on_top = CheckMenuItem::with_id(app, "ontop", "Always on Top", true, bool_of(s, "alwaysOnTop", true), None::<&str>)?;
+    let game_mode = CheckMenuItem::with_id(app, "gamemode", "Game Mode", true, bool_of(s, "gameMode", false), None::<&str>)?;
     let jump = MenuItem::with_id(app, "jump", "Say Hi (Jump)", true, None::<&str>)?;
     let sit = MenuItem::with_id(app, "sit", "Sit / Stand Up", true, None::<&str>)?;
     let peek = MenuItem::with_id(app, "peek", "Peek Mode On / Off", true, None::<&str>)?;
@@ -501,7 +519,7 @@ fn build_tray(app: &AppHandle, s: &Value) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Quit WanWan-chan", true, Some("Cmd+Q"))?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&show, &on_top, &jump, &sit, &peek, &focus, &panel, &reset, &sep1, &settings, &sep2, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &on_top, &game_mode, &jump, &sit, &peek, &focus, &panel, &reset, &sep1, &settings, &sep2, &quit])?;
 
     TrayIconBuilder::with_id("tray")
         .icon(tauri::include_image!("icons/tray.png"))
@@ -516,6 +534,10 @@ fn build_tray(app: &AppHandle, s: &Value) -> tauri::Result<()> {
             "ontop" => {
                 let cur = bool_of(&app.state::<SettingsStore>().get(), "alwaysOnTop", true);
                 update_settings(app, &json!({"alwaysOnTop": !cur}));
+            }
+            "gamemode" => {
+                let cur = bool_of(&app.state::<SettingsStore>().get(), "gameMode", false);
+                update_settings(app, &json!({"gameMode": !cur}));
             }
             "jump" => {
                 let _ = app.emit("pet-action", "jump");
@@ -542,7 +564,7 @@ fn build_tray(app: &AppHandle, s: &Value) -> tauri::Result<()> {
             _ => {}
         })
         .build(app)?;
-    *app.state::<Runtime>().tray.lock().unwrap() = Some(Tray { show, on_top });
+    *app.state::<Runtime>().tray.lock().unwrap() = Some(Tray { show, on_top, game_mode });
     Ok(())
 }
 
@@ -603,6 +625,7 @@ pub fn run() {
             build_tray(&handle, &s)?;
             create_pet(&handle, &s)?;
             input::watch_displays(&handle);
+            game::start(&handle);
             apply(&handle, &s);
             #[cfg(debug_assertions)]
             if std::env::var("WANWANCHAN_OPEN_SETTINGS").is_ok() {

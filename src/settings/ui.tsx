@@ -40,10 +40,10 @@ export function Slider(props: {
 }
 
 export function Select<T extends string>(props: {
-  value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string;
+  value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string; disabled?: boolean;
 }) {
   return (
-    <select className={`field ${props.className ?? ""}`} value={props.value} onChange={(e) => props.onChange(e.target.value as T)}>
+    <select className={`field ${props.className ?? ""}`} value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(e.target.value as T)}>
       {props.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   );

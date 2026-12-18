@@ -112,9 +112,20 @@ export async function buildSprite(rawCfg: unknown, src: string): Promise<LoadedS
   return { cfg, img, cols: Math.max(1, Math.floor(img.naturalWidth / cfg.frameWidth)) };
 }
 
+/** Clamp to 0–3 quarter-turns clockwise. */
+export const quarterTurns = (rotate: number) => ((Math.round(rotate) % 4) + 4) % 4;
+
+/** Dest size after quarter-turn rotate; odd turns swap w/h (AC-PEEK-006). */
+export function rotatedDestSize(w: number, h: number, rotate: number): { dw: number; dh: number } {
+  return quarterTurns(rotate) % 2 ? { dw: h, dh: w } : { dw: w, dh: h };
+}
+
+/** Worn accessories stay upright; skip them whenever peek rotation is active. */
+export const accessoriesOkForRotate = (rotate: number) => quarterTurns(rotate) === 0;
+
 export function drawFrame(
   ctx: CanvasRenderingContext2D, sprite: LoadedSprite, frame: number,
-  w: number, h: number, flip: boolean,
+  w: number, h: number, flip: boolean, rotate = 0,
 ) {
   const { cfg, img, cols } = sprite;
   const sx = (frame % cols) * cfg.frameWidth;
@@ -122,11 +133,16 @@ export function drawFrame(
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = cfg.smooth;
   ctx.imageSmoothingQuality = "high";
+  if (sx + cfg.frameWidth > img.naturalWidth || sy + cfg.frameHeight > img.naturalHeight) return;
+  const r = quarterTurns(rotate);
+  const { dw, dh } = rotatedDestSize(w, h, r);
   ctx.save();
-  if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-  if (sx + cfg.frameWidth <= img.naturalWidth && sy + cfg.frameHeight <= img.naturalHeight) {
-    ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, 0, 0, w, h);
-  }
+  // Quarter-turns clockwise about the canvas centre, with the flip applied to the art first. Flipping the
+  // turned image instead would mirror the turn and point a peeking head out of the desktop.
+  ctx.translate(w / 2, h / 2);
+  if (r) ctx.rotate((r * Math.PI) / 2);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(img, sx, sy, cfg.frameWidth, cfg.frameHeight, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
 

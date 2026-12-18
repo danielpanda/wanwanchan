@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BIPED_POSES, ROW_POSES, rowPrompt } from "../src/shared/rowGuide";
+import { BIPED_POSES, ROW_POSES, posesFor, rowPrompt } from "../src/shared/rowGuide";
+import { defaultTiming } from "../src/shared/strip";
 import { STATES } from "../src/shared/types";
 
 describe("row prompt", () => {
@@ -44,5 +45,21 @@ describe("row prompt", () => {
     const q = rowPrompt({ character: "x", state: "run", frames: 4, cell: 256, bg: "green", style: "cartoon", body: "four", tail: true, ears: true, accessory: "" });
     expect(q).not.toContain("Frame 1:");
     expect(q).toContain("spread across the 4 frames");
+  });
+
+  it("recommends 8 distinct typing frames and calm 4-frame peek", () => {
+    for (const body of ["four", "two"] as const) {
+      const typing = posesFor("typing", body).frames;
+      expect(typing).toHaveLength(8);
+      expect(new Set(typing).size).toBe(8);
+      const peek = posesFor("peek", body);
+      expect(peek.frames).toHaveLength(4);
+      expect(peek.motion).toMatch(/barely moving|calm/);
+    }
+  });
+
+  it("uses typing fps 8 and peek fps 3 by default", () => {
+    expect(defaultTiming("typing")).toEqual({ fps: 8, loop: true });
+    expect(defaultTiming("peek")).toEqual({ fps: 3, loop: true });
   });
 });
