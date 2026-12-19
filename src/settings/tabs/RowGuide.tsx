@@ -13,7 +13,7 @@ const TIPS: [string, string][] = [
   ["Background", `Flat ${ROW_BG.green.hex} green or ${ROW_BG.magenta.hex} magenta. No gradient, shadow, floor, glow or noise. Use magenta when the character has green; green when it has pink or purple.`],
   ["Pixel art", "Draw at 64×64 and upscale with nearest-neighbor by a whole number (×4 = 256). The app restores the crisp native pixels. Other art is scaled to 160 px tall."],
   ["Workflow", "Generate Idle first. Attach that image as the reference when generating every other row, so it stays the same character."],
-  ["File", "PNG or JPG, max 20 MB, max 8192 px per side. JPG from Gemini / ChatGPT works because the green / magenta key is removed with a tolerance; PNG gives the cleanest edges. Don't re-save a JPG several times."],
+  ["File", "PNG, JPG or WebP, max 20 MB, max 8192 px per side. JPG and lossy WebP from Gemini / ChatGPT work because the green / magenta key is removed with a tolerance; PNG and lossless WebP give the cleanest edges. Don't re-save a JPG several times."],
 ];
 
 export function RowGuide() {

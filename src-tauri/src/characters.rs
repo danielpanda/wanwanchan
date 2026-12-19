@@ -269,7 +269,42 @@ pub fn jpeg_size(bytes: &[u8]) -> Result<(u32, u32), String> {
     Err("Not a valid JPEG file".into())
 }
 
-/// A user-picked PNG or JPEG (one animation row) as a data URL, for processing in the settings window.
+/// Returns (width, height) from a WebP's first chunk (VP8, VP8L or VP8X), or an error if it is not a sane WebP.
+pub fn webp_size(bytes: &[u8]) -> Result<(u32, u32), String> {
+    const BAD: &str = "Not a valid WebP file";
+    let checked = |w: u32, h: u32| {
+        if w == 0 || h == 0 || w > MAX_DIM || h > MAX_DIM {
+            Err(format!("Image size {w}x{h} is not supported (max {MAX_DIM}px)"))
+        } else {
+            Ok((w, h))
+        }
+    };
+    // RIFF header, then chunks of: 4-byte tag, 4-byte little-endian length, payload (`d`).
+    if bytes.len() < 20 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+        return Err(BAD.into());
+    }
+    let (tag, d) = (&bytes[12..16], &bytes[20..]);
+    match tag {
+        // Lossy: 3-byte frame tag, 3-byte start code, then 14-bit width and height.
+        b"VP8 " if d.len() >= 10 && d[3..6] == [0x9D, 0x01, 0x2A] => checked(
+            (u16::from_le_bytes([d[6], d[7]]) as u32) & 0x3FFF,
+            (u16::from_le_bytes([d[8], d[9]]) as u32) & 0x3FFF,
+        ),
+        // Lossless: signature byte, then width-1 and height-1 as 14 bits each.
+        b"VP8L" if d.len() >= 5 && d[0] == 0x2F => {
+            let b = u32::from_le_bytes([d[1], d[2], d[3], d[4]]);
+            checked((b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1)
+        }
+        // Extended (alpha / animation): 4 flag bytes, then width-1 and height-1 as 3 bytes each.
+        b"VP8X" if d.len() >= 10 => checked(
+            1 + (d[4] as u32 | (d[5] as u32) << 8 | (d[6] as u32) << 16),
+            1 + (d[7] as u32 | (d[8] as u32) << 8 | (d[9] as u32) << 16),
+        ),
+        _ => Err(BAD.into()),
+    }
+}
+
+/// A user-picked PNG, JPEG or WebP (one animation row) as a data URL, for processing in the settings window.
 pub fn read_image(path: &str) -> Result<String, String> {
     let p = PathBuf::from(path);
     let meta = fs::metadata(&p).map_err(|e| e.to_string())?;
@@ -279,9 +314,11 @@ pub fn read_image(path: &str) -> Result<String, String> {
     let bytes = fs::read(&p).map_err(|e| e.to_string())?;
     let mime = if png_size(&bytes).is_ok() {
         "image/png"
-    } else {
-        jpeg_size(&bytes).map_err(|_| "Not a PNG or JPEG image".to_string())?;
+    } else if jpeg_size(&bytes).is_ok() {
         "image/jpeg"
+    } else {
+        webp_size(&bytes).map_err(|_| "Not a PNG, JPEG or WebP image".to_string())?;
+        "image/webp"
     };
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
@@ -309,12 +346,60 @@ pub fn read_text(path: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Minimal RIFF/WEBP container around one chunk.
+    fn riff(tag: &[u8], payload: &[u8]) -> Vec<u8> {
+        let mut b = b"RIFF\0\0\0\0WEBP".to_vec();
+        b.extend_from_slice(tag);
+        b.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        b.extend_from_slice(payload);
+        b
+    }
     #[test]
     fn reads_jpeg_size() {
         // SOI, APP0 (len 4), SOF0: len 17, precision 8, h=256, w=1024
         let j = [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xC0, 0, 17, 8, 1, 0, 4, 0, 3, 0, 0, 0, 0];
         assert_eq!(jpeg_size(&j).unwrap(), (1024, 256));
         assert!(jpeg_size(b"not a jpeg at all").is_err());
+    }
+
+    #[test]
+    fn reads_webp_size() {
+        // Lossy: frame tag, start code, w=1024, h=256 (14 bits each)
+        let lossy = riff(b"VP8 ", &[0, 0, 0, 0x9D, 0x01, 0x2A, 0x00, 0x04, 0x00, 0x01]);
+        assert_eq!(webp_size(&lossy).unwrap(), (1024, 256));
+        // Lossless: signature, then (w-1)=1023 | (h-1)=255<<14 as 14-bit fields
+        let bits: u32 = 1023 | (255 << 14);
+        let mut lossless = riff(b"VP8L", &[0x2F]);
+        lossless.extend_from_slice(&bits.to_le_bytes());
+        assert_eq!(webp_size(&lossless).unwrap(), (1024, 256));
+        // Extended: flags + reserved, then w-1=1023 and h-1=255 as 3-byte little-endian
+        let ext = riff(b"VP8X", &[0x10, 0, 0, 0, 0xFF, 0x03, 0, 0xFF, 0x00, 0]);
+        assert_eq!(webp_size(&ext).unwrap(), (1024, 256));
+        // RIFF but not WebP, garbage, and a truncated lossless header
+        assert!(webp_size(b"RIFF\0\0\0\0WAVEfmt ").is_err());
+        assert!(webp_size(b"not a webp at all, really!").is_err());
+        assert!(webp_size(&riff(b"VP8L", &[0x2F, 0])).is_err());
+    }
+
+    #[test]
+    fn read_image_picks_the_mime() {
+        let jpeg: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xC0, 0, 17, 8, 1, 0, 4, 0, 3, 0, 0, 0, 0];
+        let webp = riff(b"VP8 ", &[0, 0, 0, 0x9D, 0x01, 0x2A, 0x00, 0x04, 0x00, 0x01]);
+        // Signature, IHDR, 1×1
+        let png: Vec<u8> = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1].into();
+        let cases: [(&str, &[u8], &str); 4] = [
+            ("png", &png, "data:image/png;base64,"),
+            ("jpg", jpeg, "data:image/jpeg;base64,"),
+            ("webp", &webp, "data:image/webp;base64,"),
+            ("webp", b"garbage", ""),
+        ];
+        for (ext, bytes, prefix) in cases {
+            let p = std::env::temp_dir().join(format!("wanwanchan-read-image-test.{ext}"));
+            fs::write(&p, bytes).unwrap();
+            let r = read_image(p.to_str().unwrap());
+            let _ = fs::remove_file(&p);
+            if prefix.is_empty() { assert!(r.unwrap_err().contains("Not a PNG, JPEG or WebP image")); } else { assert!(r.unwrap().starts_with(prefix), "{ext}"); }
+        }
     }
 
     #[test]
