@@ -10,7 +10,7 @@ A lightweight pixel french bulldog that lives on your macOS desktop. Transparent
 
 ## Install
 
-**From a DMG** – open `WanWan-chan_0.2.2_universal.dmg`, drag WanWan-chan to Applications, launch it.
+**From a DMG** – open `WanWan-chan_0.3.0_universal.dmg`, drag WanWan-chan to Applications, launch it.
 Builds from this repo are ad-hoc signed, not notarized. If Gatekeeper blocks a *downloaded* copy: right-click → Open, or
 `xattr -dr com.apple.quarantine /Applications/WanWan-chan.app`.
 
@@ -65,7 +65,7 @@ Bubbles are kept for things that matter; small talk is off by default.
 
 **Recommended: build it state by state** (Settings → Character → *New character*). Each state is one PNG with its frames in a single row (for example 4 frames side by side) on a green-screen or magenta background:
 
-1. Rows can be PNG or JPG (Gemini / ChatGPT output works). Open **Row guide & AI prompt** for the rules (one horizontal row, 256×256 px square cells, 4 frames = 1024×256, ~15% margin, flat `#00FF00` / `#FF00FF`) and a copy-paste prompt for any image AI.
+1. Rows can be PNG, JPG or WebP (Gemini / ChatGPT output works). Open **Row guide & AI prompt** for the rules (one horizontal row, 256×256 px square cells, 4 frames = 1024×256, ~15% margin, flat `#00FF00` / `#FF00FF`) and a copy-paste prompt for any image AI.
 2. Pick the **Idle** row to create the character, then *Import row…* for every other state.
 3. The background is keyed out everywhere (also between frames and under legs), green spill on outlines is removed, upscaled pixel art is restored, and the frame count is detected from the gaps between sprites (or set it yourself).
 4. Rows are packed into one sheet, bottom-aligned so the feet stay on the ground.

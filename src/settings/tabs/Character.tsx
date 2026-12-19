@@ -161,7 +161,7 @@ export function CharacterTab({ settings: s, update }: TabProps) {
   }
 
   const pickRow = async () => {
-    const path = await open({ multiple: false, filters: [{ name: "PNG or JPEG image", extensions: ["png", "jpg", "jpeg"] }] });
+    const path = await open({ multiple: false, filters: [{ name: "PNG, JPEG or WebP image", extensions: ["png", "jpg", "jpeg", "webp"] }] });
     return typeof path === "string" ? path : null;
   };
 
@@ -182,7 +182,7 @@ export function CharacterTab({ settings: s, update }: TabProps) {
     if (!path) return;
     setBusy(true);
     try {
-      const name = newName.trim() || (path.split("/").pop() ?? "character").replace(/\.(png|jpe?g)$/i, "").slice(0, 40);
+      const name = newName.trim() || (path.split("/").pop() ?? "character").replace(/\.(png|jpe?g|webp)$/i, "").slice(0, 40);
       const { r, res } = await buildRow("idle", path, null, name);
       const id = await createCharacter(name, res.png, res.config);
       reportRow("idle", r, res.config);
@@ -257,7 +257,7 @@ export function CharacterTab({ settings: s, update }: TabProps) {
         <Row label="Character" desc="Pick the default dog or one of your own.">
           <Select value={s.character} onChange={(v) => update({ character: v })} options={chars.map((c) => ({ value: c.id, label: c.name }))} />
         </Row>
-        <Row label="New character" desc="Built state by state: one PNG or JPG per animation, frames in a single row (e.g. 4 frames) on a green or magenta background. Pick the Idle row first. See the row guide below.">
+        <Row label="New character" desc="Built state by state: one PNG, JPG or WebP per animation, frames in a single row (e.g. 4 frames) on a green or magenta background. Pick the Idle row first. See the row guide below.">
           <input className="field" style={{ width: 120 }} placeholder="Name" maxLength={40} value={newName} onChange={(e) => setNewName(e.target.value)} />
           <button className="btn primary" disabled={busy} onClick={newCharacter}>{busy ? "Working…" : "Idle row image…"}</button>
         </Row>
