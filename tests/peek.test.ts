@@ -6,26 +6,46 @@ describe("peekLayout", () => {
   const W = 1000, H = 800, cw = 100, ch = 80;
   const free = { x: 500, y: 700 };
 
-  it("docks right with ~40% visible and rotate 3", () => {
-    const d = peekLayout("right", W, H, cw, ch, free);
-    expect(d.x).toBe(W + cw * 0.1);
+  it("docks right with ~65% visible (sit fallback) and rotate 3", () => {
+    const d = peekLayout("right", W, H, cw, ch, free, false);
+    expect(d.x).toBeCloseTo(W - cw * 0.15);
     expect(d.y).toBe(free.y);
     expect(d.facing).toBe(-1);
     expect(d.rotate).toBe(3);
-    expect(d.x - cw / 2).toBeCloseTo(W - 0.4 * cw);
+    expect(d.x - cw / 2).toBeCloseTo(W - 0.65 * cw);
   });
 
-  it("docks left / top / bottom with head-into-desktop rotates", () => {
-    expect(peekLayout("left", W, H, cw, ch, free)).toMatchObject({ x: -cw * 0.1, y: free.y, facing: 1, rotate: 1 });
-    expect(peekLayout("top", W, H, cw, ch, free)).toMatchObject({ x: free.x, y: ch * 0.4, rotate: 2 });
-    expect(peekLayout("bottom", W, H, cw, ch, free)).toMatchObject({ x: free.x, y: H + ch * 0.6, rotate: 0 });
+  it("docks flush on all 4 edges when the character has its own peek art", () => {
+    expect(peekLayout("left", W, H, cw, ch, free, true)).toMatchObject({ x: cw * 0.5, y: free.y, facing: 1, rotate: 1 });
+    expect(peekLayout("right", W, H, cw, ch, free, true)).toMatchObject({ x: W - cw * 0.5, y: free.y, facing: -1, rotate: 3 });
+    expect(peekLayout("top", W, H, cw, ch, free, true)).toMatchObject({ x: free.x, y: ch, rotate: 2 });
+    expect(peekLayout("bottom", W, H, cw, ch, free, true)).toMatchObject({ x: free.x, y: H, rotate: 0 });
+  });
+
+  it("clamps out-of-range free coordinates on all 4 edges", () => {
+    const oob = { x: -500, y: 5000 };
+    expect(peekLayout("left", W, H, cw, ch, oob, true).y).toBe(H);
+    expect(peekLayout("right", W, H, cw, ch, { x: 5000, y: -500 }, true).y).toBe(ch);
+    expect(peekLayout("top", W, H, cw, ch, oob, true).x).toBe(cw / 2);
+    expect(peekLayout("bottom", W, H, cw, ch, { x: 5000, y: 5000 }, true).x).toBe(W - cw / 2);
+    expect(peekComeOut("top", W, H, cw, ch, oob).x).toBe(cw / 2);
+    expect(peekComeOut("left", W, H, cw, ch, oob).y).toBe(H);
+  });
+
+  it("docks left / top / bottom fallback with head-into-desktop rotates", () => {
+    expect(peekLayout("left", W, H, cw, ch, free, false).x).toBeCloseTo(cw * 0.15);
+    expect(peekLayout("left", W, H, cw, ch, free, false)).toMatchObject({ y: free.y, facing: 1, rotate: 1 });
+    expect(peekLayout("top", W, H, cw, ch, free, false).y).toBeCloseTo(ch * 0.65);
+    expect(peekLayout("top", W, H, cw, ch, free, false).rotate).toBe(2);
+    expect(peekLayout("bottom", W, H, cw, ch, free, false).y).toBeCloseTo(H + ch * 0.35);
+    expect(peekLayout("bottom", W, H, cw, ch, free, false).rotate).toBe(0);
   });
 
   it("come-out targets sit on the interior side of each edge", () => {
     expect(peekComeOut("right", W, H, cw, ch, free).x).toBeLessThan(W);
     expect(peekComeOut("left", W, H, cw, ch, free).x).toBeGreaterThan(0);
-    expect(peekComeOut("top", W, H, cw, ch, free).y).toBeGreaterThan(ch * 0.4);
-    expect(peekComeOut("bottom", W, H, cw, ch, free).y).toBeLessThan(H + ch * 0.6);
+    expect(peekComeOut("top", W, H, cw, ch, free).y).toBeGreaterThan(ch * 0.65);
+    expect(peekComeOut("bottom", W, H, cw, ch, free).y).toBeLessThan(H + ch * 0.35);
   });
 });
 

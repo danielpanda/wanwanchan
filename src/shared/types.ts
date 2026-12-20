@@ -1,7 +1,7 @@
 export const STATES = [
-  "idle", "blink", "walk", "run", "sit", "sleep", "look",
-  "typing", "jump", "happy", "thinking", "drag", "drop", "error",
-  "groom", "stretch", "yawn", "wiggle", "scroll", "peek",
+  "idle", "walk", "run", "sit", "sleep", "look",
+  "typing", "typingFast", "jump", "happy", "thinking", "drag", "drop", "error",
+  "groom", "stretch", "yawn", "wiggle", "scroll", "peek", "remind",
 ] as const;
 export type PetState = (typeof STATES)[number];
 
@@ -9,12 +9,14 @@ export type PetState = (typeof STATES)[number];
 export const REQUIRED_STATES: readonly PetState[] = ["idle", "walk", "sit", "sleep", "jump", "drag", "happy", "typing"];
 
 export const STATE_LABELS: Record<PetState, string> = {
-  idle: "Idle", blink: "Blink", walk: "Walk", run: "Run", sit: "Sit", sleep: "Sleep",
-  look: "Look (mouse / waiting)", typing: "Typing / working", jump: "Jump (click)",
-  happy: "Happy (done / fast typing)", thinking: "Thinking", drag: "Drag", drop: "Drop",
+  idle: "Idle (incl. blink)", walk: "Moving — Walk", run: "Moving — Run (fast / far cursor)",
+  sit: "Sit (short idle / stay)", sleep: "Sleep (long idle)",
+  look: "Look (mouse / waiting)", typing: "Typing (keyboard)", typingFast: "Typing fast (fiery burst)",
+  jump: "Jump (click / AI done)",
+  happy: "Happy (AI done / pet / celebrate)", thinking: "Thinking (AI working / hooks)", drag: "Drag", drop: "Drop",
   error: "Error",
   groom: "Groom (idle quirk)", stretch: "Stretch (idle quirk / wake up)", yawn: "Yawn (idle quirk / before sleep)", wiggle: "Wiggle & pounce (idle quirk)",
-  scroll: "Scroll (you scroll a page)", peek: "Peek (peek mode)",
+  scroll: "Scroll (you scroll a page)", peek: "Peek (peek mode)", remind: "Remind (nudge / poke user)",
 };
 
 export const AGENTS = ["claude", "codex", "cursor", "antigravity", "opencode", "custom"] as const;

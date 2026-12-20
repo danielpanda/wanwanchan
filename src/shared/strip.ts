@@ -158,7 +158,7 @@ export function composeSheet(anims: StripAnim[]): { sheet: Img; frameWidth: numb
 /** Default timing per state for a freshly imported row. */
 export function defaultTiming(state: string): { fps: number; loop: boolean } {
   const once = ["jump", "drop", "stretch", "yawn"];
-  const fps: Record<string, number> = { idle: 4, sleep: 2, sit: 3, walk: 8, run: 12, typing: 8, peek: 3, scroll: 8, jump: 10, drop: 8, happy: 6, thinking: 4, yawn: 4, stretch: 5 };
+  const fps: Record<string, number> = { idle: 4, sleep: 2, sit: 3, walk: 8, run: 12, typing: 8, typingFast: 12, peek: 3, scroll: 8, remind: 6, jump: 10, drop: 8, happy: 6, thinking: 4, yawn: 4, stretch: 5 };
   return { fps: fps[state] ?? 6, loop: !once.includes(state) };
 }
 

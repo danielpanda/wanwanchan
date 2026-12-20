@@ -12,7 +12,13 @@ export function Notifications({ settings: s, update }: TabProps) {
   const setReminders = (list: Reminder[]) => set({ reminders: list });
   const edit = (id: string, patch: Partial<Reminder>) => setReminders(n.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const preview = (r: Reminder) =>
-    petAction(r.builtin && r.id === "stretch" ? "stretch-test" : `say:${reminderText(r, n.language)}`).catch(() => {});
+    petAction(
+      r.builtin && r.id === "stretch"
+        ? "stretch-test"
+        : r.builtin && r.id === "sleep"
+          ? `remind-preview:yawn:${reminderText(r, n.language)}`
+          : `remind-preview:remind:${reminderText(r, n.language)}`,
+    ).catch(() => {});
 
   return (
     <Page title="Notifications">

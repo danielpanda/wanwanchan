@@ -58,8 +58,15 @@ describe("row prompt", () => {
     }
   });
 
-  it("uses typing fps 8 and peek fps 3 by default", () => {
+  it("uses typing fps 8, peek fps 3, typingFast fps 12, and remind fps 6 by default", () => {
     expect(defaultTiming("typing")).toEqual({ fps: 8, loop: true });
     expect(defaultTiming("peek")).toEqual({ fps: 3, loop: true });
+    expect(defaultTiming("typingFast")).toEqual({ fps: 12, loop: true });
+    expect(defaultTiming("remind")).toEqual({ fps: 6, loop: true });
+    expect(ROW_POSES.idle.motion).toMatch(/blink/i);
+    expect(posesFor("typingFast", "four").frames.length).toBeGreaterThanOrEqual(4);
+    expect(posesFor("typingFast", "two").frames.length).toBeGreaterThanOrEqual(4);
+    expect(posesFor("remind", "four").frames.length).toBeGreaterThanOrEqual(4);
+    expect(posesFor("remind", "two").frames.length).toBeGreaterThanOrEqual(4);
   });
 });

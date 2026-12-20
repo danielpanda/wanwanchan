@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { accessoriesOkForRotate, drawFrame, gridAnimations, hasAnim, normalizeConfig, resolveAnim, rotatedDestSize, type LoadedSprite } from "../src/pet/sprite";
 import { peekLayout } from "../src/pet/peek";
+import { STATES } from "../src/shared/types";
 
 describe("sprite config", () => {
   it("repairs garbage input", () => {
@@ -53,12 +54,30 @@ describe("sprite config", () => {
     expect(g.row2).toMatchObject({ start: 4, count: 4 });
   });
 
-  it("default cat config is valid and covers every state", () => {
+  it("default cat config is valid and covers legacy blink + core states", () => {
+    expect(STATES).not.toContain("blink");
     const raw = JSON.parse(readFileSync("public/characters/cat/sprite.json", "utf8"));
     const c = normalizeConfig(raw);
     for (const s of ["idle","blink","walk","run","sit","sleep","look","typing","jump","happy","thinking","drag","drop","error","groom","stretch","yawn","wiggle"] as const) {
       expect(hasAnim(c, s), s).toBe(true);
     }
+    expect(resolveAnim(c, "blink", null)!.name).toBe("blink");
+  });
+
+  it("applies fallback animations and FPS boosts for run, typingFast, and remind", () => {
+    const c = normalizeConfig({
+      animations: {
+        idle: { start: 0, count: 1, fps: 4 },
+        walk: { start: 1, count: 4, fps: 8 },
+        typing: { start: 5, count: 4, fps: 8 },
+        look: { start: 9, count: 2, fps: 3 },
+      },
+      states: { idle: "idle", walk: "walk", typing: "typing", look: "look" },
+    });
+    expect(resolveAnim(c, "run", null)).toMatchObject({ name: "walk", fps: 12 });
+    expect(resolveAnim(c, "run", 20)).toMatchObject({ name: "walk", fps: 20 });
+    expect(resolveAnim(c, "typingFast", null)).toMatchObject({ name: "typing", fps: 12.8 });
+    expect(resolveAnim(c, "remind", null)).toMatchObject({ name: "look", fps: 3 });
   });
 
   it("prefers own peek animation over sit fallback", () => {
@@ -144,13 +163,20 @@ describe("drawFrame", () => {
     const W = 2000, H = 1000, cw = 64, ch = 64;
     const onScreen = ([px, py]: number[]) => px >= 0 && px <= W && py >= 0 && py <= H;
     for (const edge of ["bottom", "right", "top", "left"] as const) {
-      const d = peekLayout(edge, W, H, cw, ch, { x: 900, y: 500 });
+      const d = peekLayout(edge, W, H, cw, ch, { x: 900, y: 500 }, false);
       const { ctx, at } = recordCtx();
       drawFrame(ctx, sprite, 0, cw, ch, d.facing < 0, d.rotate);
       // pet.ts places the canvas with its bottom-centre on the dock point
       const screen = (u: number, v: number) => { const [px, py] = at(u, v); return [d.x - cw / 2 + px, d.y - ch + py]; };
-      expect(onScreen(screen(0.5, 0)), edge).toBe(true); // head
-      expect(onScreen(screen(0.5, 1)), edge).toBe(false); // feet stay tucked away
+      expect(onScreen(screen(0.5, 0)), `${edge}:fallback head`).toBe(true); // head
+      expect(onScreen(screen(0.5, 1)), `${edge}:fallback feet`).toBe(false); // feet stay tucked away
+
+      const own = peekLayout(edge, W, H, cw, ch, { x: 900, y: 500 }, true);
+      const ownRec = recordCtx();
+      drawFrame(ownRec.ctx, sprite, 0, cw, ch, own.facing < 0, own.rotate);
+      const ownScreen = (u: number, v: number) => { const [px, py] = ownRec.at(u, v); return [own.x - cw / 2 + px, own.y - ch + py]; };
+      expect(onScreen(ownScreen(0.5, 0)), `${edge}:own head`).toBe(true); // head
+      expect(onScreen(ownScreen(0.5, 1)), `${edge}:own feet`).toBe(true); // flush on border
     }
   });
 });

@@ -2,7 +2,19 @@ import type { AnimationDef, PetState, SpriteConfig } from "../shared/types";
 import { REQUIRED_STATES, STATES } from "../shared/types";
 
 /** States that borrow a related animation before falling back to idle. */
-const FALLBACK: Partial<Record<PetState, PetState>> = { scroll: "typing", peek: "sit" };
+const FALLBACK: Partial<Record<PetState, PetState>> = {
+  run: "walk",
+  typingFast: "typing",
+  scroll: "typing",
+  peek: "sit",
+  remind: "look",
+};
+
+/** Speed boost when borrowing a fallback animation (e.g. run→walk, typingFast→typing). */
+const FALLBACK_FPS_MUL: Partial<Record<PetState, number>> = {
+  run: 1.5,
+  typingFast: 1.6,
+};
 
 export interface ResolvedAnim {
   name: string;
@@ -36,9 +48,9 @@ export function normalizeConfig(raw: unknown): SpriteConfig {
   }
   if (!Object.keys(animations).length) animations.idle = { start: 0, count: 1, fps: 4, loop: true };
   const states: SpriteConfig["states"] = {};
-  for (const s of STATES) {
+  for (const s of [...STATES, "blink" as PetState]) {
     const target = r.states?.[s];
-    if (typeof target === "string" && animations[target]) states[s] = target;
+    if (typeof target === "string" && animations[target]) (states as Record<string, string>)[s] = target;
   }
   const renderScale = Math.round(num(r.renderScale, 1, 0.02, 4) * 10000) / 10000;
   const quirks = Array.isArray(r.quirks)
@@ -61,15 +73,22 @@ export function resolveAnim(cfg: SpriteConfig, state: string, fpsOverride: numbe
     return resolveAnim({ ...cfg, states: { idle: n } }, "idle", fpsOverride);
   }
   const st = state as PetState;
-  const own = (s: string) => cfg.states[s as PetState] ?? (cfg.animations[s] ? s : undefined);
+  const own = (s: string) => (cfg.states as Record<string, string | undefined>)[s] ?? (cfg.animations[s] ? s : undefined);
+  const direct = own(st);
+  const fallbackName = !direct && FALLBACK[st] ? own(FALLBACK[st]!) : undefined;
   const name =
-    own(st) ??
-    (FALLBACK[st] ? own(FALLBACK[st]!) : undefined) ??
+    direct ??
+    fallbackName ??
     (state === "blink" ? undefined : cfg.states.idle ?? (cfg.animations.idle ? "idle" : Object.keys(cfg.animations)[0]));
   if (!name || !cfg.animations[name]) return null;
   const a = cfg.animations[name];
   const frames = a.frames ?? Array.from({ length: a.count ?? 1 }, (_, i) => (a.start ?? 0) + i);
-  return { name, frames, fps: fpsOverride && fpsOverride > 0 ? fpsOverride : a.fps, loop: a.loop !== false };
+  const fps = fpsOverride && fpsOverride > 0
+    ? fpsOverride
+    : !direct && fallbackName && FALLBACK_FPS_MUL[st]
+      ? a.fps * FALLBACK_FPS_MUL[st]!
+      : a.fps;
+  return { name, frames, fps, loop: a.loop !== false };
 }
 
 export function hasAnim(cfg: SpriteConfig, state: string): boolean {

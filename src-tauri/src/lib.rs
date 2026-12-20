@@ -398,8 +398,15 @@ fn focus_pet(app: AppHandle) {
 }
 
 #[tauri::command]
-fn keyboard_permission() -> bool {
-    input::key_permission()
+fn keyboard_permission(app: AppHandle) -> bool {
+    let granted = input::key_permission();
+    if granted {
+        let s = app.state::<SettingsStore>().get();
+        let enabled = bool_of(&s, "enabled", true);
+        let want_keys = enabled && bool_of(&s, "keyboardInteraction", true);
+        input::configure(&app, enabled, want_keys);
+    }
+    granted
 }
 
 #[tauri::command]

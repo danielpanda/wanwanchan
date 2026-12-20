@@ -14,11 +14,19 @@ A lightweight pixel french bulldog that lives on your macOS desktop. Transparent
 Builds from this repo are ad-hoc signed, not notarized. If Gatekeeper blocks a *downloaded* copy: right-click → Open, or
 `xattr -dr com.apple.quarantine /Applications/WanWan-chan.app`.
 
-**Homebrew (custom tap)** – after you publish a release, see `Casks/wanwanchan.rb`:
+**Install / update via curl** – downloads the latest release DMG, verifies its SHA256, replaces `/Applications/WanWan-chan.app`, clears quarantine, and relaunches:
 
 ```bash
-brew tap YOUR_GITHUB_USER/wanwanchan
+curl -fsSL https://raw.githubusercontent.com/danielpanda/wanwanchan/main/scripts/install.sh | bash
+```
+
+**Homebrew (custom tap)** – after a release is published:
+
+```bash
+brew tap danielpanda/wanwanchan https://github.com/danielpanda/wanwanchan
 brew install --cask wanwanchan
+# later:
+brew upgrade --cask wanwanchan
 ```
 
 ## Develop
@@ -31,7 +39,11 @@ npm run tauri dev      # run the app
 npm test               # vitest: state machine + sprite config
 (cd src-tauri && cargo test)
 npm run tauri build    # WanWan-chan.app + DMG in src-tauri/target/release/bundle/
-npm run release        # same, and prints the sha256 for the Homebrew cask
+npm run version:sync   # sync tauri.conf.json, Cargo.toml & Cask to package.json version
+npm run dmg            # build .app (universal if target installed, else native) + DMG + .sha256
+npm run dmg:only       # repackage existing .app into DMG + .sha256
+npm run release        # build DMG + .sha256 and update Casks/wanwanchan.rb (dry run)
+npm run release:github # same, and publish GitHub Release via gh CLI
 npm run assets         # regenerate the default dog, app icon and tray icon
 ```
 

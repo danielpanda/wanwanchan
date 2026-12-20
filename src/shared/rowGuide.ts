@@ -7,17 +7,11 @@ import { STATE_LABELS, type PetState } from "./types";
  * count (loop length = frames ÷ fps, so fast states like walk/run get 8).
  */
 export const ROW_POSES: Record<PetState, { motion: string; frames: string[] }> = {
-  idle: { motion: "standing still, gentle breathing: the body rises and sinks slightly", frames: [
-    "standing relaxed, neutral pose, ears relaxed",
-    "chest rises slightly, body a tiny bit taller",
-    "back to the neutral pose",
-    "chest sinks slightly, body a tiny bit lower",
-  ] },
-  blink: { motion: "standing still and blinking once", frames: [
-    "eyes fully open",
-    "eyes half closed",
-    "eyes fully closed",
-    "eyes half open",
+  idle: { motion: "standing still, gentle breathing with a natural blink", frames: [
+    "standing relaxed, neutral pose, eyes open, ears relaxed",
+    "chest rises slightly, body a tiny bit taller, eyes open",
+    "eyes gently blinking closed, back to neutral height",
+    "eyes open again, chest sinks slightly, body a tiny bit lower",
   ] },
   walk: { motion: "walk cycle to the right, legs alternating, slight body bob", frames: [
     "right front paw and left back paw forward on the ground, the other two legs pushing back",
@@ -66,6 +60,12 @@ export const ROW_POSES: Record<PetState, { motion: string; frames: string[] }> =
     "right paw just touching down, left paw still, slight lean right",
     "both paws resting, tiny satisfied smile",
     "left paw beginning to lift again, easing toward the first pose",
+  ] },
+  typingFast: { motion: "sitting, frantic rapid paw tapping with flushed cheeks and fiery sparks bursting around the head", frames: [
+    "left paw slamming down, right paw raised high, flushed cheeks, small orange spark by the head",
+    "both paws blurring mid-tap, wide intense eyes, fiery aura flaring brighter",
+    "right paw slamming down, left paw raised high, flushed cheeks, bright flame sparks popping",
+    "body leaning forward in turbo burst, sparks flaring around both sides of the head",
   ] },
   jump: { motion: "one jump in place: crouch, take off, mid-air, land", frames: [
     "crouching low, legs bent, ears back, ready to spring",
@@ -143,6 +143,12 @@ export const ROW_POSES: Record<PetState, { motion: string; frames: string[] }> =
     "same pose with a slow blink, eyes half closed",
     "eyes open again, head easing back toward the first pose",
   ] },
+  remind: { motion: "leaning forward toward the viewer, tapping or poking the air with a front paw to nudge the user's attention", frames: [
+    "leaning forward, alert eyes looking straight at the viewer, front paw lifting",
+    "reaching forward to poke the air gently with one front paw",
+    "pulling the paw back slightly with a tilted curious head",
+    "reaching forward to tap the air again, friendly insistent expression",
+  ] },
 };
 
 /** Two-legged characters: overrides for states where legs, hands or posture differ. */
@@ -188,6 +194,18 @@ export const BIPED_POSES: Partial<Record<PetState, { motion: string; frames: str
     "right hand just touching down, left hand still, slight lean right",
     "both hands resting, tiny satisfied smile",
     "left hand beginning to lift again, easing toward the first pose",
+  ] },
+  typingFast: { motion: "sitting, frantic rapid two-handed typing with flushed face and fiery sparks bursting around the head", frames: [
+    "left hand slamming down, right hand raised high, flushed cheeks, small orange spark by the head",
+    "both hands blurring mid-tap, wide intense eyes, fiery aura flaring brighter",
+    "right hand slamming down, left hand raised high, flushed cheeks, bright flame sparks popping",
+    "leaning forward in turbo burst, sparks flaring around both sides of the head",
+  ] },
+  remind: { motion: "leaning forward toward the viewer, waving or poking one hand forward to nudge the user's attention", frames: [
+    "leaning forward, alert eyes looking straight at the viewer, one hand lifting",
+    "reaching forward to poke or tap the air gently toward the viewer",
+    "pulling the hand back slightly with a tilted curious head",
+    "reaching forward to tap again, friendly insistent expression",
   ] },
   peek: { motion: "hiding at the edge, barely moving, slow calm head bob and an occasional blink (authored as peeking up from the bottom of the frame)", frames: [
     "mostly hidden below the cell, only the top of the head and calm eyes peeking up",

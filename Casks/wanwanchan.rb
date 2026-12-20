@@ -1,24 +1,34 @@
-# Homebrew Cask for a custom tap.
+# Homebrew Cask for WanWan-chan.
 #
-# Setup (once you have published a GitHub release):
-#   1. Create a repo named  homebrew-wanwanchan  and put this file at  Casks/wanwanchan.rb
-#   2. Upload WanWan-chan_<version>_universal.dmg to a GitHub release tagged v<version>
-#   3. Replace YOUR_GITHUB_USER and the sha256 (printed by `npm run release`)
-#   4. Users install with:
-#        brew tap YOUR_GITHUB_USER/wanwanchan
-#        brew install --cask wanwanchan
+# Install:
+#   brew tap danielpanda/wanwanchan https://github.com/danielpanda/wanwanchan
+#   brew install --cask wanwanchan
+#
+# Upgrade:
+#   brew update
+#   brew upgrade --cask wanwanchan
 cask "wanwanchan" do
-  version "0.3.0"
+  version "0.4.0"
   sha256 "REPLACE_WITH_SHA256_OF_DMG"
 
-  url "https://github.com/YOUR_GITHUB_USER/wanwanchan/releases/download/v#{version}/WanWan-chan_#{version}_universal.dmg"
+  url "https://github.com/danielpanda/wanwanchan/releases/download/v#{version}/WanWan-chan_#{version}_universal.dmg"
   name "WanWan-chan"
   desc "Lightweight pixel pet for the macOS desktop"
-  homepage "https://github.com/YOUR_GITHUB_USER/wanwanchan"
+  homepage "https://github.com/danielpanda/wanwanchan"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
 
   depends_on macos: ">= :big_sur"
 
   app "WanWan-chan.app"
+
+  caveats <<~EOS
+    WanWan-chan is ad-hoc signed (not notarized). If Gatekeeper blocks launching, run:
+      xattr -dr com.apple.quarantine /Applications/WanWan-chan.app
+  EOS
 
   zap trash: [
     "~/Library/Application Support/com.wanwanchan.app",

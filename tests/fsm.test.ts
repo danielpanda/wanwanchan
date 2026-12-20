@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateAgents, PRIORITY, StateMachine, TypingMeter } from "../src/pet/fsm";
+import { AGENT_ANIM, aggregateAgents, chooseMoveKind, PRIORITY, StateMachine, TypingMeter } from "../src/pet/fsm";
 
 describe("StateMachine", () => {
   it("defaults to idle", () => {
@@ -50,7 +50,40 @@ describe("StateMachine", () => {
   });
 });
 
+describe("PRIORITY ordering", () => {
+  it("orders collisions as expected", () => {
+    expect(PRIORITY.drag).toBeGreaterThan(PRIORITY.drop);
+    expect(PRIORITY.drop).toBeGreaterThan(PRIORITY.stretchGiant);
+    expect(PRIORITY.stretchGiant).toBeGreaterThan(PRIORITY.react);
+    expect(PRIORITY.react).toBeGreaterThan(PRIORITY.jump);
+    expect(PRIORITY.jump).toBeGreaterThan(PRIORITY.agentDone);
+    expect(PRIORITY.agentDone).toBeGreaterThan(PRIORITY.notify);
+    expect(PRIORITY.notify).toBeGreaterThan(PRIORITY.typingFast);
+    expect(PRIORITY.typingFast).toBeGreaterThan(PRIORITY.typing);
+    expect(PRIORITY.typing).toBeGreaterThan(PRIORITY.scroll);
+    expect(PRIORITY.scroll).toBeGreaterThan(PRIORITY.agent);
+    expect(PRIORITY.agent).toBeGreaterThan(PRIORITY.hover);
+    expect(PRIORITY.hover).toBeGreaterThan(PRIORITY.look);
+    expect(PRIORITY.look).toBeGreaterThan(PRIORITY.stay);
+    expect(PRIORITY.stay).toBeGreaterThan(PRIORITY.linger);
+    expect(PRIORITY.linger).toBeGreaterThan(PRIORITY.move);
+    expect(PRIORITY.move).toBeGreaterThan(PRIORITY.music);
+    expect(PRIORITY.music).toBeGreaterThan(PRIORITY.transition);
+    expect(PRIORITY.transition).toBeGreaterThan(PRIORITY.quirk);
+    expect(PRIORITY.quirk).toBeGreaterThan(PRIORITY.rest);
+    expect(PRIORITY.rest).toBeGreaterThan(PRIORITY.idle);
+  });
+});
+
 describe("TypingMeter", () => {
+  it("uses default threshold of 13 keys in 2s", () => {
+    const m = new TypingMeter();
+    for (let i = 0; i < 10; i++) m.hit(i * 100);
+    expect(m.isFast(1000)).toBe(false);
+    for (let i = 10; i < 13; i++) m.hit(i * 100);
+    expect(m.isFast(1300)).toBe(true);
+    expect(m.isFast(5000)).toBe(false);
+  });
   it("detects fast typing and decays", () => {
     const m = new TypingMeter(2000, 9);
     for (let i = 0; i < 9; i++) m.hit(i * 100);
@@ -64,11 +97,29 @@ describe("TypingMeter", () => {
   });
 });
 
+describe("chooseMoveKind", () => {
+  it("picks walk for near+slow, run for far or fast cursor, with hysteresis", () => {
+    expect(chooseMoveKind(150, 200, null)).toBe("walk");
+    expect(chooseMoveKind(350, 100, null)).toBe("run");
+    expect(chooseMoveKind(150, 950, null)).toBe("run");
+    expect(chooseMoveKind(260, 100, "run")).toBe("run");
+    expect(chooseMoveKind(150, 700, "run")).toBe("run");
+    expect(chooseMoveKind(200, 500, "run")).toBe("walk");
+  });
+});
+
 describe("aggregateAgents", () => {
   it("ranks error > waiting > working > thinking", () => {
     expect(aggregateAgents(["thinking", "working"])).toBe("working");
     expect(aggregateAgents(["working", "waiting"])).toBe("waiting");
     expect(aggregateAgents(["waiting", "error"])).toBe("error");
     expect(aggregateAgents([])).toBe("idle");
+  });
+
+  it("maps both thinking and working to thinking animation", () => {
+    expect(AGENT_ANIM.thinking).toBe("thinking");
+    expect(AGENT_ANIM.working).toBe("thinking");
+    expect(AGENT_ANIM.waiting).toBe("look");
+    expect(AGENT_ANIM.error).toBe("error");
   });
 });
