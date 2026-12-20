@@ -79,6 +79,9 @@ mod mac {
     pub fn set_mouse(app: &AppHandle, on: bool) {
         MOUSE.with(|slot| {
             let mut slot = slot.borrow_mut();
+            if on && slot.is_some() {
+                return;
+            }
             if let Some(m) = slot.take() {
                 unsafe { NSEvent::removeMonitor(&m) };
             }
@@ -93,6 +96,9 @@ mod mac {
         });
         SCROLL.with(|slot| {
             let mut slot = slot.borrow_mut();
+            if on && slot.is_some() {
+                return;
+            }
             if let Some(m) = slot.take() {
                 unsafe { NSEvent::removeMonitor(&m) };
             }
@@ -107,6 +113,9 @@ mod mac {
     pub fn set_key(app: &AppHandle, on: bool) {
         KEY.with(|slot| {
             let mut slot = slot.borrow_mut();
+            if on && slot.is_some() {
+                return;
+            }
             if let Some(m) = slot.take() {
                 unsafe { NSEvent::removeMonitor(&m) };
             }

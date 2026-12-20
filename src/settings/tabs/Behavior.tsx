@@ -18,7 +18,7 @@ export function Behavior({ settings: s, update }: TabProps) {
     <Page title="Behavior">
       <Group title="Mouse">
         <Row label="Mouse interaction" desc="Look toward the cursor and jump when clicked."><Toggle value={s.mouseInteraction} onChange={(v) => update({ mouseInteraction: v })} /></Row>
-        <Row label="Follow cursor" desc="The character chases your pointer."><Toggle value={s.followCursor} disabled={!s.mouseInteraction} onChange={(v) => update({ followCursor: v })} /></Row>
+        <Row label="Follow cursor" desc="Walks toward your pointer, runs when it moves fast or far away."><Toggle value={s.followCursor} disabled={!s.mouseInteraction} onChange={(v) => update({ followCursor: v })} /></Row>
         <Row label="Scroll reaction" desc="Plays the Scroll animation while you scroll a page (uses Typing if the character has none). Part of mouse interaction." />
       </Group>
       <Group title="Peek mode">
@@ -40,7 +40,7 @@ export function Behavior({ settings: s, update }: TabProps) {
         </Row>
       </Group>
       <Group title="Keyboard">
-        <Row label="Keyboard interaction" desc="Type-along animation, excited when typing fast. Only the fact that a key was pressed is detected, never which key.">
+        <Row label="Keyboard interaction" desc="Type-along animation, fiery burst when typing fast. Only the fact that a key was pressed is detected, never which key.">
           <Toggle value={s.keyboardInteraction} onChange={(v) => update({ keyboardInteraction: v })} />
         </Row>
         {s.keyboardInteraction && (

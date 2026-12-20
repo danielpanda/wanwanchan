@@ -52,7 +52,7 @@ export function FocusTab({ settings: s, update }: TabProps) {
         <Row label="Sessions per round"><Slider value={f.cycles} min={2} max={8} format={(v) => `${v}`} onChange={(v) => set({ cycles: v })} /></Row>
         <Row label="Countdown under the character" desc="A small timer badge below the character."><Toggle value={f.badge} onChange={(v) => set({ badge: v })} /></Row>
       </Group>
-      <div className="desc mt-3" style={{ color: "var(--sub)" }}>The character works at its laptop while you focus, then cheers and tells you to rest. Also in the menu bar: “Start / Stop Focus”.</div>
+      <div className="desc mt-3" style={{ color: "var(--sub)" }}>Shows a countdown badge while you focus, then nudges and cheers when it's time to rest. Also in the menu bar: “Start / Stop Focus”.</div>
     </Page>
   );
 }

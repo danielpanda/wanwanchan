@@ -43,7 +43,7 @@ interface Say {
   link?: string;
 }
 
-const REMINDER_ANIM: Record<string, string> = { stretch: "stretch", sleep: "yawn", water: "happy" };
+const REMINDER_ANIM: Record<string, string> = { stretch: "stretch", sleep: "yawn" };
 
 export function fmtDuration(secs: number): string {
   const s = Math.round(secs);
@@ -65,7 +65,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export class Notifier {
   private due = new Map<string, number>();
   private sigs = new Map<string, string>();
-  private snoozed = new Map<string, string>();
+  private snoozed = new Map<string, { text: string; anim?: string }>();
   private queue: Say[] = [];
   private showing = false;
   private current: Say | undefined;
@@ -133,18 +133,19 @@ export class Notifier {
         if (c) {
           const cs = this.host.settings().calendar;
           const mins = Math.max(0, Math.round((c.start - now) / 60_000));
-          this.enqueue({ text: calendarText(c.title, c.start, mins, n.language, cs.titles), kind: "reminder", link: c.link });
+          this.enqueue({ text: calendarText(c.title, c.start, mins, n.language, cs.titles), kind: "reminder", anim: "remind", link: c.link });
         }
       } else if (k.startsWith("snooze:")) {
+        const sn = this.snoozed.get(k);
         this.due.delete(k);
-        this.enqueue({ text: this.snoozed.get(k) ?? "", kind: "reminder" });
+        this.enqueue({ text: sn?.text ?? "", kind: "reminder", anim: sn?.anim ?? "remind" });
         this.snoozed.delete(k);
       } else if (k.startsWith("r:")) {
         const r = n.reminders.find((x) => `r:${x.id}` === k);
         const next = r ? nextDue(r, now) : null;
         if (next === null) this.due.delete(k); else this.due.set(k, next);
         if (r?.kind === "once") { this.due.delete(k); this.host.disableReminder(r.id); }
-        if (r) this.enqueue({ text: withName(reminderText(r, n.language), n.userName), kind: "reminder", anim: REMINDER_ANIM[r.id] });
+        if (r) this.enqueue({ text: withName(reminderText(r, n.language), n.userName), kind: "reminder", anim: REMINDER_ANIM[r.id] ?? "remind" });
       }
     }
     this.arm();
@@ -186,7 +187,7 @@ export class Notifier {
       const now = new Date();
       if (s.kind !== "test" && s.kind !== "notice" && s.kind !== "agent" && inQuiet(now, n.quiet)) {
         this.queue.shift();
-        if (s.kind === "reminder") this.snooze(s.text, quietEnd(now, n.quiet) - Date.now());
+        if (s.kind === "reminder") this.snooze(s.text, quietEnd(now, n.quiet) - Date.now(), s.anim);
         continue;
       }
       if (s.kind === "reminder" && this.host.typing() && this.deferred < 8) {
@@ -201,9 +202,9 @@ export class Notifier {
     }
   }
 
-  private snooze(text: string, ms: number) {
+  private snooze(text: string, ms: number, anim?: string) {
     const key = `snooze:${Date.now()}:${this.snoozed.size}`;
-    this.snoozed.set(key, text);
+    this.snoozed.set(key, { text, anim });
     this.due.set(key, Date.now() + Math.max(1000, ms));
     this.arm();
   }
@@ -221,7 +222,7 @@ export class Notifier {
         { label: lang === "id" ? "Gabung" : "Join", primary: true, onClick: () => { this.host.award?.("reminder"); this.host.openUrl?.(s.link!); this.host.close(); } },
         { label: L.ok, onClick: () => this.host.close() },
       ] : isReminder ? [
-        { label: L.later, onClick: () => { this.snooze(s.text, SNOOZE_MS); this.host.close(); this.say(pick(lang, "snooze")); } },
+        { label: L.later, onClick: () => { this.snooze(s.text, SNOOZE_MS, s.anim); this.host.close(); this.say(pick(lang, "snooze")); } },
         { label: L.ok, primary: true, onClick: () => { this.host.award?.("reminder"); this.host.close(); } },
       ] : alert ? [{ label: L.ok, primary: true, onClick: () => this.host.close() }] : undefined,
       onClose: () => { this.showing = false; this.current = undefined; this.pump(); },

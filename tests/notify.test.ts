@@ -94,6 +94,30 @@ describe("Notifier", () => {
     n.welcomeBack();
     expect(shown[0].o.buttons).toBeUndefined();
   });
+  it("uses remind anim for reminders/calendar, stretch for stretch, yawn for sleep, none for agents", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(at(10));
+    const h = harness({
+      reminders: [
+        rem({ id: "water", builtin: true, kind: "daily", time: "10:10" }),
+        rem({ id: "stretch", builtin: true, kind: "daily", time: "10:20" }),
+        rem({ id: "sleep", builtin: true, kind: "daily", time: "10:30" }),
+      ],
+    });
+    h.n.sync();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(h.shown[0].o.anim).toBe("remind");
+    h.shown[0].o.onClose();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(h.shown[1].o.anim).toBe("stretch");
+    h.shown[1].o.onClose();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(h.shown[2].o.anim).toBe("yawn");
+    h.shown[2].o.onClose();
+    h.n.agent("error", "claude");
+    expect(h.shown[3].o.anim).toBeUndefined();
+    vi.useRealTimers();
+  });
   it("disabled notifications stay silent", () => {
     const { n, shown } = harness({ enabled: false });
     n.say("x"); n.agent("completed", "claude");

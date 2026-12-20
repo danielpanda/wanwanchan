@@ -5,6 +5,7 @@ import { fetchUrlText, focusApp, focusPet, listApps, loadUserCharacter, openApp,
 import { AGENT_LABEL, pick } from "../shared/messages";
 import { ACCESSORIES, award, levelOf, unlocked, type XpKind } from "../shared/bond";
 import { drawAccessories } from "./accessories";
+import { FireFx } from "./fire";
 import { MusicFx } from "./music";
 import { Bubble } from "./bubble";
 import { CalendarSync } from "./calendar";
@@ -14,7 +15,7 @@ import { fuzzy, parseCommand, targetOf } from "./launcher";
 import { Notifier } from "./notify";
 import { Panel } from "./panel";
 import {
-  AGENT_ANIM, aggregateAgents, PRIORITY, StateMachine, TypingMeter, type AgentStateName,
+  AGENT_ANIM, aggregateAgents, chooseMoveKind, PRIORITY, StateMachine, TypingMeter, type AgentStateName,
 } from "./fsm";
 import { peekClamp, peekComeOut, peekLayout } from "./peek";
 import {
@@ -38,6 +39,7 @@ export async function startPet() {
   document.body.appendChild(canvas);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const bubble = new Bubble();
+  const fireFx = new FireFx();
   const musicFx = new MusicFx();
   let musicOn = false, lastDanceFlip = 0;
   const history = new AgentHistory();
@@ -77,14 +79,16 @@ export async function startPet() {
 
   let state = "idle";
   let anim: ResolvedAnim | null = null;
-  let frameStart = 0, lastDrawKey = "", lastTransform = "";
+  let frameStart = 0, lastDrawKey = "", lastTransform = "", lastFilter = "";
   let lastStep = performance.now();
 
   let moveTarget: { x: number; y: number } | null = null;
+  let moveKind: "walk" | "run" | null = null;
   let jump: { start: number; dur: number } | null = null;
   let dragging = false, down: { x: number; y: number; id: number } | null = null, grab = { x: 0, y: 0 };
   let overChar = false;
   let cursor: { x: number; y: number } | null = null;
+  let lastCursorT = 0, cursorSpeed = 0;
   let lastLookPos = { x: -1e4, y: -1e4 };
   let lastActivity = performance.now();
   let restKind: "sit" | "sleep" | null = null;
@@ -111,7 +115,7 @@ export async function startPet() {
   // ---------------------------------------------------------------- speech bubbles & reminders
   const notifier = new Notifier({
     settings: () => settings,
-    typing: () => sm.has("typing", performance.now()),
+    typing: () => sm.has("typing", performance.now()) || sm.has("typingFast", performance.now()),
     peeking,
     award: (k) => giveXp(k),
     open: (bid) => { focusApp(bid).catch(() => {}); },
@@ -125,15 +129,18 @@ export async function startPet() {
       const now = performance.now();
       const alert = o.buttons !== undefined; // reminders: perk up and wait for an answer
       if (alert && settings.peekMode) comeOut(true);
-      if (alert) {
-        const a = o.anim && sprite && hasAnim(sprite.cfg, o.anim) ? o.anim : "look";
-        sm.hold("notify", a, PRIORITY.notify);
-        if (a === "look") doJump(now);
-        if (o.anim === "stretch") setGiant(true); // stretch together, full screen
+      if (alert && o.anim) {
+        if (o.anim === "stretch") {
+          sm.hold("stretchGiant", "stretch", PRIORITY.stretchGiant);
+          setGiant(true); // stretch together, full screen
+        } else {
+          const a = sprite && hasAnim(sprite.cfg, o.anim) ? o.anim : o.anim === "remind" ? "remind" : "look";
+          sm.hold("notify", a, PRIORITY.notify);
+        }
       }
       bubble.show(text, {
         seconds: o.seconds, sound: o.sound, buttons: o.buttons, onClick: o.onClick,
-        onClose: () => { sm.release("notify"); setGiant(false); if (peekOut) comeOut(false); o.onClose(); updateNote(); wake(); },
+        onClose: () => { sm.release("notify"); sm.release("stretchGiant"); setGiant(false); if (peekOut) comeOut(false); o.onClose(); updateNote(); wake(); },
       });
       updateNote();
       place(now);
@@ -151,7 +158,7 @@ export async function startPet() {
   function toggleSit(now: number) {
     stay = !stay;
     markActivity(now);
-    if (stay) { moveTarget = null; sm.release("move"); lunge = null; sm.hold("stay", "sit", PRIORITY.stay); }
+    if (stay) { moveTarget = null; moveKind = null; sm.release("move"); lunge = null; sm.hold("stay", "sit", PRIORITY.stay); }
     else sm.release("stay");
     notifier.remark(stay ? "sit" : "stand");
     wake();
@@ -176,7 +183,7 @@ export async function startPet() {
       await openApp(app);
       panel.hide();
       notifier.say(lang === "id" ? `Membuka ${app}` : `Opening ${app}`);
-      sm.pulse("react", "happy", PRIORITY.jump + 1, performance.now(), 1800);
+      sm.pulse("react", "happy", PRIORITY.react, performance.now(), 1800);
       wake();
     } catch {
       panel.setHint(lang === "id" ? `Gagal membuka ${app}` : `Couldn't open ${app}`);
@@ -206,19 +213,17 @@ export async function startPet() {
   // ---------------------------------------------------------------- focus (pomodoro)
   const focus = new FocusController({
     settings: () => settings,
-    onChange: (snap, change) => {
+    onChange: (_snap, change) => {
       const now = performance.now(), lang = settings.notify.language;
-      if (snap.phase === "work" && snap.running) sm.hold("focus", "typing", PRIORITY.focus);
-      else sm.release("focus");
-      if (change === "start") { notifier.notice(pick(lang, "focusStart")); doJump(now); }
-      else if (change === "stop") notifier.notice(pick(lang, "focusStop"));
+      if (change === "start") { notifier.notice(pick(lang, "focusStart"), "remind"); doJump(now); }
+      else if (change === "stop") notifier.notice(pick(lang, "focusStop"), "remind");
       else if (change && typeof change === "object") {
         if (change.ended === "work") {
           giveXp("focus");
-          notifier.notice(pick(lang, change.next === "longBreak" ? "longBreak" : "breakStart"), "happy");
-          sm.pulse("react", "happy", PRIORITY.jump + 1, now, 3000);
+          notifier.notice(pick(lang, change.next === "longBreak" ? "longBreak" : "breakStart"), "remind");
+          sm.pulse("react", "happy", PRIORITY.react, now, 2200);
         } else {
-          notifier.notice(pick(lang, "focusBack"));
+          notifier.notice(pick(lang, "focusBack"), "remind");
         }
       }
       wake();
@@ -240,6 +245,7 @@ export async function startPet() {
     }
     lastDrawKey = ""; lastTransform = "";
     if (peeking()) {
+      lunge = null;
       const d = dock();
       x = d.x; y = d.y; facing = d.facing;
     } else {
@@ -248,8 +254,9 @@ export async function startPet() {
     clampPos(); place(); wake();
   }
 
+  const hasOwnPeek = () => !!sprite && hasAnim(sprite.cfg, "peek");
   const freePos = () => ({ x: W * pos.x, y: H * pos.y });
-  const dock = () => peekLayout(settings.peekEdge, W, H, cw, ch, freePos());
+  const dock = () => peekLayout(settings.peekEdge, W, H, cw, ch, freePos(), hasOwnPeek());
   const peekRotate = () => (peeking() ? dock().rotate : 0);
 
   function clampPos() {
@@ -297,11 +304,30 @@ export async function startPet() {
     wake();
   }
 
+  const isFastTyping = (now = performance.now()) => running && !dragging && sm.current(now).key === "typingFast";
+  const isReminding = (now = performance.now()) => running && !dragging && sm.current(now).key === "notify" && state === "remind";
+
   function place(now = performance.now()) {
     const r = rect(now);
-    const t = `translate3d(${dev(r.left)}px,${dev(r.top)}px,0)${r.sc !== 1 ? ` scale(${r.sc.toFixed(4)})` : ""}`;
+    const fast = isFastTyping(now);
+    const remind = isReminding(now);
+    let ox = 0, oy = 0;
+    if (fast) {
+      ox = Math.sin(now * 0.09) * 1.8;
+      oy = Math.cos(now * 0.13) * 1.2;
+    } else if (remind) {
+      const phase = (now % 1100) / 1100;
+      const beat = phase < 0.16 ? phase / 0.16 : phase >= 0.2 && phase < 0.36 ? (phase - 0.2) / 0.16 : -1;
+      if (beat >= 0) {
+        const arc = Math.sin(Math.PI * beat);
+        oy = -arc * 6;
+        ox = facing * arc * 5;
+      }
+    }
+    const t = `translate3d(${dev(r.left + ox)}px,${dev(r.top + oy)}px,0)${r.sc !== 1 ? ` scale(${r.sc.toFixed(4)})` : ""}`;
     if (t !== lastTransform) { canvas.style.transform = t; lastTransform = t; }
     focus.position(r.cx, r.top + ch * r.sc, W);
+    if (fireFx.active) fireFx.position(r.cx + ox, r.top + oy, cw * r.sc, ch * r.sc);
     if (musicFx.active) musicFx.position(r.cx, r.top, cw * r.sc);
     if (panel.visible) panel.position(r.cx, r.top, r.top + ch * r.sc, W);
     if (bubble.visible) bubble.position(r.cx, r.top, r.top + ch * r.sc, W);
@@ -338,7 +364,11 @@ export async function startPet() {
   // ---------------------------------------------------------------- animation
   function setState(next: string, now: number) {
     state = next;
-    anim = sprite ? resolveAnim(sprite.cfg, next, settings.fps) : null;
+    let resolved = sprite ? resolveAnim(sprite.cfg, next, settings.fps) : null;
+    if (resolved && next === "stretch" && sm.current(now).key === "stretchGiant") {
+      resolved = { ...resolved, loop: true };
+    }
+    anim = resolved;
     frameStart = now;
   }
 
@@ -367,7 +397,7 @@ export async function startPet() {
       const lang = settings.notify.language;
       const extra = acc ? ` · ${lang === "id" ? "Terbuka" : "Unlocked"}: ${acc.name[lang]}` : "";
       if (acc && !settings.accessories.includes(acc.id)) invoke("set_settings", { patch: { accessories: [...settings.accessories, acc.id] } }).catch(() => {});
-      sm.pulse("react", "happy", PRIORITY.jump + 1, performance.now(), 3200);
+      sm.pulse("react", "happy", PRIORITY.react, performance.now(), 3200);
       notifier.say(`${pick(lang, "levelUp")} (Lv ${levelOf(bond.xp).level})${extra}`);
       lastDrawKey = "";
       wake();
@@ -427,12 +457,18 @@ export async function startPet() {
       if (now - lastDanceFlip > 640) { lastDanceFlip = now; facing = facing > 0 ? -1 : 1; }
       if (!musicFx.active) musicFx.start();
     } else if (musicFx.active) musicFx.stop();
+    const fast = isFastTyping(now);
+    const wantFilter = fast ? "drop-shadow(0 0 8px rgba(255, 68, 20, 0.9)) saturate(1.45) sepia(0.25) hue-rotate(-25deg)" : "";
+    if (wantFilter !== lastFilter) { canvas.style.filter = wantFilter; lastFilter = wantFilter; }
+    if (fast) { if (!fireFx.active) fireFx.start(); }
+    else if (fireFx.active) fireFx.stop();
     place(now);
     draw(now);
   }
 
   function needsSmooth() {
-    return (!!giant && performance.now() - giant.start < giant.dur + 50) || dragging || !!jump || !!lunge || dancing() || (!!moveTarget && (state === "walk" || state === "run"));
+    const now = performance.now();
+    return (!!giant && now - giant.start < giant.dur + 50) || dragging || !!jump || !!lunge || dancing() || isFastTyping(now) || isReminding(now) || (!!moveTarget && (state === "walk" || state === "run"));
   }
 
   function schedule(now: number) {
@@ -464,6 +500,7 @@ export async function startPet() {
   // ---------------------------------------------------------------- behaviours
   function arrive() {
     moveTarget = null;
+    moveKind = null;
     sm.release("move");
     persistPosition();
     scheduleWander();
@@ -472,6 +509,7 @@ export async function startPet() {
 
   function startMove(tx: number, ty: number, kind: "walk" | "run") {
     moveTarget = { x: tx, y: ty };
+    moveKind = kind;
     lingerAt = kind === "walk" && Math.random() < 0.4 ? performance.now() + rand(1500, 3500) : Infinity;
     sm.hold("move", kind, PRIORITY.move);
   }
@@ -613,7 +651,7 @@ export async function startPet() {
     bump(0.12);
     if (clicks.length >= 3 && sprite && hasAnim(sprite.cfg, "happy")) {
       clicks = [];
-      sm.pulse("react", "happy", PRIORITY.jump + 1, now, 2400);
+      sm.pulse("react", "happy", PRIORITY.react, now, 2400);
       notifier.ouch();
       wake();
     } else doJump(now);
@@ -622,9 +660,9 @@ export async function startPet() {
   function updateFollow() {
     if (!settings.followCursor || !settings.mouseInteraction || !cursor || dragging || stay || settings.peekMode) return;
     const dx = cursor.x - x, dy = cursor.y - y, dist = Math.hypot(dx, dy);
-    if (dist < 90) { if (moveTarget) { moveTarget = null; sm.release("move"); } return; }
+    if (dist < 90) { if (moveTarget) { moveTarget = null; moveKind = null; sm.release("move"); } return; }
     const k = (dist - 60) / dist;
-    startMove(x + dx * k, y + dy * k, dist > 320 ? "run" : "walk");
+    startMove(x + dx * k, y + dy * k, chooseMoveKind(dist, cursorSpeed, moveKind));
     wake();
   }
 
@@ -661,11 +699,11 @@ export async function startPet() {
       const onUi = bubble.contains(px, py) || panel.contains(px, py);
       document.body.style.cursor = over && !onUi ? "grab" : "default";
       window.clearTimeout(hoverTimer);
-      if (over && !dragging && !onUi) {
+      if (over && !dragging && !onUi && !giant) {
         hoverTimer = window.setTimeout(() => {
           const now = performance.now();
-          if (overChar && !dragging && settings.mouseInteraction && sprite && hasAnim(sprite.cfg, "happy")
-            && sm.pulse("hover", "happy", PRIORITY.agentDone, now, 2200, 8000)) { bump(0.1); notifier.purr(); giveXp("pet"); wake(); }
+          if (overChar && !dragging && !giant && settings.mouseInteraction && sprite && hasAnim(sprite.cfg, "happy")
+            && sm.pulse("hover", "happy", PRIORITY.hover, now, 2200, 8000)) { bump(0.1); notifier.purr(); giveXp("pet"); wake(); }
         }, 1600);
       }
     }
@@ -674,6 +712,15 @@ export async function startPet() {
   function onCursor(cx: number, cy: number) {
     const now = performance.now();
     const moved = !cursor || Math.hypot(cx - cursor.x, cy - cursor.y) > 2;
+    if (cursor && lastCursorT > 0) {
+      const dt = now - lastCursorT;
+      if (dt > 500) cursorSpeed = 0;
+      else if (dt > 0) {
+        const inst = (Math.hypot(cx - cursor.x, cy - cursor.y) / dt) * 1000;
+        cursorSpeed = cursorSpeed * 0.6 + inst * 0.4;
+      }
+    }
+    lastCursorT = now;
     cursor = { x: cx, y: cy };
     updateOver(cx, cy);
     if (!moved || dragging) return;
@@ -701,7 +748,7 @@ export async function startPet() {
   window.addEventListener("pointermove", (e) => {
     if (down && !dragging && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) {
       dragging = true;
-      moveTarget = null; sm.release("move"); jump = null;
+      moveTarget = null; moveKind = null; sm.release("move"); jump = null;
       sm.hold("drag", "drag", PRIORITY.drag);
       document.body.style.cursor = "grabbing";
       markActivity();
@@ -730,6 +777,12 @@ export async function startPet() {
       document.body.style.cursor = "grab";
       markActivity(now);
       if (peeking()) {
+        if (settings.peekEdge === "left" || settings.peekEdge === "right") {
+          pos = { ...pos, y: Math.min(Math.max(y / H, Math.min(1, ch / H)), 1) };
+        } else {
+          const minX = Math.min(0.5, cw / (2 * W));
+          pos = { ...pos, x: Math.min(Math.max(x / W, minX), 1 - minX) };
+        }
         const d = dock();
         glideTo(d.x, d.y, d.facing);
       }
@@ -824,6 +877,7 @@ export async function startPet() {
     if (p.state === "completed") {
       giveXp("agent");
       agents.set(p.agent, { state: "idle", ts: now });
+      doJump(now);
       sm.pulse("agentDone", "happy", PRIORITY.agentDone, now, 3200);
       bump(0.2);
     } else {
@@ -893,7 +947,11 @@ export async function startPet() {
       lastDrawKey = "";
     } else layout();
     if (!wasRunning || first) resume();
-    anim = sprite ? resolveAnim(sprite.cfg, state, next.fps) : null;
+    let resolved = sprite ? resolveAnim(sprite.cfg, state, next.fps) : null;
+    if (resolved && state === "stretch" && sm.current(performance.now()).key === "stretchGiant") {
+      resolved = { ...resolved, loop: true };
+    }
+    anim = resolved;
     updateRest();
     syncMusic();
     scheduleWander();
@@ -915,6 +973,8 @@ export async function startPet() {
     panel.hide();
     notifier.stop();
     calendar.stop();
+    fireFx.stop();
+    canvas.style.filter = ""; lastFilter = "";
     musicFx.stop();
     focus.dispatch("stop");
     updateNote();
@@ -952,15 +1012,17 @@ export async function startPet() {
     meter.hit(now);
     notifier.onKey(Date.now());
     sm.pulse("typing", "typing", PRIORITY.typing, now, 1400);
-    if (meter.isFast(now)) sm.pulse("excited", "happy", PRIORITY.excited, now, 1600);
+    if (meter.isFast(now)) {
+      sm.pulse("typingFast", "typingFast", PRIORITY.typingFast, now, 1600);
+      bump(0.02);
+    }
     markActivity(now);
-    if (meter.isFast(now)) bump(0.02);
     wake();
   });
   await listen("scroll", () => {
     if (!running || !settings.mouseInteraction || peeking() || dragging) return;
     const now = performance.now();
-    sm.pulse("scroll", "scroll", PRIORITY.typing, now, 900);
+    sm.pulse("scroll", "scroll", PRIORITY.scroll, now, 900);
     markActivity(now);
     wake();
   });
@@ -979,6 +1041,11 @@ export async function startPet() {
     if (e.payload === "panel") togglePanel();
     if (e.payload.startsWith("say:")) notifier.say(e.payload.slice(4, 300));
     if (e.payload === "stretch-test") notifier.notice(pick(settings.notify.language, "stretch"), "stretch");
+    if (e.payload.startsWith("remind-preview:")) {
+      const rest = e.payload.slice("remind-preview:".length);
+      const sep = rest.indexOf(":");
+      if (sep > 0) notifier.notice(rest.slice(sep + 1, sep + 301), rest.slice(0, sep));
+    }
     if (e.payload === "reset-position") { x = W * pos.x; y = H * pos.y; clampPos(); place(); wake(); }
   });
   await listen("pet-refit", () => { layout(); });

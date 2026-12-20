@@ -2,8 +2,28 @@ type PetState = string;
 
 /** Animation priorities: higher wins. Equal priority -> most recently requested wins. */
 export const PRIORITY = {
-  idle: 10, blink: 11, rest: 20, quirk: 25, transition: 26, focus: 27, music: 28, move: 30, linger: 35, stay: 36, look: 40, notify: 45, typing: 60, excited: 61,
-  agent: 70, agentDone: 75, jump: 80, drop: 90, drag: 100,
+  idle: 10,
+  blink: 11,
+  rest: 20,
+  quirk: 25,
+  transition: 26,
+  music: 28,
+  move: 30,
+  linger: 35,
+  stay: 36,
+  look: 40,
+  hover: 50,
+  agent: 55,
+  scroll: 62,
+  typing: 65,
+  typingFast: 68,
+  notify: 72,
+  agentDone: 75,
+  jump: 80,
+  react: 81,
+  stretchGiant: 85,
+  drop: 90,
+  drag: 100,
 } as const;
 
 interface Req {
@@ -76,7 +96,7 @@ export class StateMachine {
 /** Rolling key-rate tracker. Only timestamps are kept; nothing about which key was pressed. */
 export class TypingMeter {
   private stamps: number[] = [];
-  constructor(private windowMs = 2000, private fastCount = 9) {}
+  constructor(private windowMs = 2000, private fastCount = 13) {}
   hit(now: number) {
     this.stamps.push(now);
     const cut = now - this.windowMs;
@@ -101,7 +121,14 @@ export function aggregateAgents(states: Iterable<AgentStateName>): AgentStateNam
 
 export const AGENT_ANIM: Record<Exclude<AgentStateName, "idle" | "completed">, string> = {
   thinking: "thinking",
-  working: "typing",
+  working: "thinking",
   waiting: "look",
   error: "error",
 };
+
+/** Pick walk vs run based on distance to cursor and cursor speed (with hysteresis to avoid flicker). */
+export function chooseMoveKind(dist: number, cursorSpeed: number, prev: "walk" | "run" | null = null): "walk" | "run" {
+  if (dist > 320 || cursorSpeed > 900) return "run";
+  if (prev === "run" && (dist > 240 || cursorSpeed > 600)) return "run";
+  return "walk";
+}

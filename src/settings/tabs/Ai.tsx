@@ -121,7 +121,7 @@ export function AiTab({ settings: s, update }: TabProps) {
             <button key={k} className="btn" onClick={() => test(k)}>{l}</button>
           ))}
         </div>
-        <div className="px-3 pb-3 desc" style={{ color: "var(--sub)" }}>Works even when detection is off. Thinking → thinking pose · Working → typing · Waiting → looking around · Completed → happy · Error → sad.</div>
+        <div className="px-3 pb-3 desc" style={{ color: "var(--sub)" }}>Works even when detection is off. Thinking &amp; Working → thinking pose · Waiting → looking around · Completed → jump + happy · Error → sad.</div>
       </Group>
 
       <Group title="Set up an agent">
