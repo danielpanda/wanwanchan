@@ -8,7 +8,7 @@ import { REQUIRED_STATES, STATES, STATE_LABELS, type AnimationDef, type PetState
 import { alphaOf, animationsFromGuess, guessGrid, suggestRender } from "../../shared/detect";
 import { builtinCharacters, gridAnimations, loadImage, missingStates, normalizeConfig, resolveAnim, drawFrame, type LoadedSprite } from "../../pet/sprite";
 import { mergeStrip, processImport, processStrip, scaleFor, type ImportOptions, type StripOptions } from "../../shared/imageio";
-import { composeTypingStrips, defaultTiming } from "../../shared/strip";
+import { composeStripPair, defaultTiming } from "../../shared/strip";
 import { Group, Page, Row, Select, Slider, Toggle } from "../ui";
 import type { TabProps } from "./types";
 import { RowGuide } from "./RowGuide";
@@ -78,6 +78,7 @@ async function autoConfig(img: HTMLImageElement, name: string): Promise<SpriteCo
 }
 
 const num = { width: 58 } as const;
+const COMPOSE_2X4_STATES: readonly PetState[] = ["typing", "stretch"];
 
 export function CharacterTab({ settings: s, update }: TabProps) {
   const [chars, setChars] = useState<CharacterInfo[]>([]);
@@ -160,8 +161,8 @@ export function CharacterTab({ settings: s, update }: TabProps) {
     setBusy(false);
   }
 
-  const pickRow = async () => {
-    const path = await open({ multiple: false, filters: [{ name: "PNG, JPEG or WebP image", extensions: ["png", "jpg", "jpeg", "webp"] }] });
+  const pickRow = async (title?: string) => {
+    const path = await open({ title, multiple: false, filters: [{ name: "PNG, JPEG or WebP image", extensions: ["png", "jpg", "jpeg", "webp"] }] });
     return typeof path === "string" ? path : null;
   };
 
@@ -208,12 +209,13 @@ export function CharacterTab({ settings: s, update }: TabProps) {
     setBusy(false);
   }
 
-  /** Two 4-frame strips → one 8-frame typing animation (Gemini-friendly). */
-  async function composeTyping() {
+  /** Two 4-frame strips → one 8-frame animation (Gemini-friendly). */
+  async function composePair(state: PetState) {
     if (!loaded || builtin) return;
-    const aPath = await pickRow();
+    const label = STATE_LABELS[state];
+    const aPath = await pickRow(`Select ${label} strip 1 of 2 (frames 1–4)`);
     if (!aPath) return;
-    const bPath = await pickRow();
+    const bPath = await pickRow(`Select ${label} strip 2 of 2 (frames 5–8)`);
     if (!bPath) return;
     setBusy(true);
     try {
@@ -221,11 +223,11 @@ export function CharacterTab({ settings: s, update }: TabProps) {
       const stripOpt = { ...strip, frames: 4 };
       const a = processStrip(await loadImage(await readImageFile(aPath)), stripOpt);
       const b = processStrip(await loadImage(await readImageFile(bPath)), stripOpt);
-      const anim = composeTypingStrips(a.frames, b.frames);
-      const res = mergeStrip(loaded, "typing", anim, name, a.pixelArt && b.pixelArt);
+      const anim = composeStripPair(state, a.frames, b.frames);
+      const res = mergeStrip(loaded, state, anim, name, a.pixelArt && b.pixelArt);
       await saveCharacterImage(s.character, res.png);
       await saveCharacterConfig(s.character, res.config);
-      reportRow("typing", { notes: [...a.notes, ...b.notes, "composed 4+4→8"] }, res.config);
+      reportRow(state, { notes: [...a.notes, ...b.notes, "composed 4+4→8"] }, res.config);
       setReloadKey((k) => k + 1);
     } catch (e) { setMsg(String(e)); }
     setBusy(false);
@@ -314,7 +316,7 @@ export function CharacterTab({ settings: s, update }: TabProps) {
                 desc={a ? `✓ ${a.frames.length} frame${a.frames.length === 1 ? "" : "s"} · ${a.fps} fps${a.loop ? "" : " · once"}` : req ? "Missing: required" : `Optional${fb ? `: uses “${fb}”` : ""}`}>
                 {a && <button className="btn" title="Preview" onClick={() => setPreviewState(st)}>▶</button>}
                 <button className={`btn${!a && req ? " primary" : ""}`} disabled={busy} onClick={() => importRow(st)}>{a ? "Replace…" : "Import row…"}</button>
-                {st === "typing" && <button className="btn" disabled={busy} title="Pick two 4-frame strips" onClick={composeTyping}>Compose 2×4…</button>}
+                {COMPOSE_2X4_STATES.includes(st) && <button className="btn" disabled={busy} title="Pick two 4-frame strips" onClick={() => composePair(st)}>Compose 2×4…</button>}
               </Row>
             );
           })}
