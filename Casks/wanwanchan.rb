@@ -8,7 +8,7 @@
 #   brew update
 #   brew upgrade --cask wanwanchan
 cask "wanwanchan" do
-  version "0.4.0"
+  version "0.4.2"
   sha256 "REPLACE_WITH_SHA256_OF_DMG"
 
   url "https://github.com/danielpanda/wanwanchan/releases/download/v#{version}/WanWan-chan_#{version}_universal.dmg"
