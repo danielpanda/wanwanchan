@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newImg, type Img } from "../src/shared/imageprep";
-import { chromaKey, composeSheet, composeTypingStrips, detectFrameCount, frameHasInk, splitStrip } from "../src/shared/strip";
+import { chromaKey, composeSheet, composeStripPair, composeTypingStrips, detectFrameCount, frameHasInk, splitStrip } from "../src/shared/strip";
 
 const px = (img: Img, x: number, y: number) => Array.from(img.d.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4));
 const fill = (img: Img, x0: number, y0: number, w: number, h: number, c: number[]) => {
@@ -109,5 +109,29 @@ describe("strip import", () => {
     expect(() => composeTypingStrips([ink, ink, ink, ink], [ink, ink, ink, blank])).toThrow(/empty/);
     expect(frameHasInk(blank)).toBe(false);
     expect(frameHasInk(ink)).toBe(true);
+  });
+
+  it("composes two 4-frame stretch strips into one 8-frame anim", () => {
+    const mk = (v: number) => {
+      const f = newImg(4, 4);
+      fill(f, 1, 1, 2, 2, [v, 20, 30, 255]);
+      return f;
+    };
+    const a = [mk(10), mk(20), mk(30), mk(40)];
+    const b = [mk(50), mk(60), mk(70), mk(80)];
+    const anim = composeStripPair("stretch", a, b);
+    expect(anim.name).toBe("stretch");
+    expect(anim.frames).toHaveLength(8);
+    expect(anim.frames).toEqual([...a, ...b]);
+    expect(anim.fps).toBe(5);
+    expect(anim.loop).toBe(false);
+  });
+
+  it("rejects stretch compose when frame counts or ink are wrong", () => {
+    const ink = newImg(4, 4);
+    fill(ink, 0, 0, 4, 4, [1, 2, 3, 255]);
+    const blank = newImg(4, 4);
+    expect(() => composeStripPair("stretch", [ink, ink, ink], [ink, ink, ink, ink])).toThrow(/exactly 4/);
+    expect(() => composeStripPair("stretch", [ink, ink, ink, ink], [ink, ink, ink, blank])).toThrow(/empty/);
   });
 });

@@ -3,7 +3,7 @@
  * background). Pure pixel-buffer code, no DOM, so it is unit-testable.
  */
 import { newImg, removeBackground, type Img } from "./imageprep";
-import type { AnimationDef } from "./types";
+import type { AnimationDef, PetState } from "./types";
 
 export type KeyColor = "auto" | "green" | "magenta" | "none";
 type RGB = [number, number, number];
@@ -170,16 +170,22 @@ export function frameHasInk(img: Img, min = 4): boolean {
 }
 
 /**
- * Join two 4-frame typing halves into one 8-frame StripAnim.
+ * Join two 4-frame halves into one 8-frame StripAnim for the given state.
  * Validates counts and ink **before** the caller merges into the sheet (fail closed).
  */
-export function composeTypingStrips(a: Img[], b: Img[]): StripAnim {
+export function composeStripPair(state: PetState, a: Img[], b: Img[]): StripAnim {
   if (a.length !== 4 || b.length !== 4) {
-    throw new Error(`Typing compose needs two strips of exactly 4 frames each (got ${a.length} + ${b.length}).`);
+    throw new Error(`Compose (${state}) needs two strips of exactly 4 frames each (got ${a.length} + ${b.length}).`);
   }
   const frames = [...a, ...b];
   if (frames.some((f) => !frameHasInk(f))) {
-    throw new Error("Typing compose failed: one or more frames look empty. Check both strips.");
+    throw new Error(`Compose (${state}) failed: one or more frames look empty. Check both strips.`);
   }
-  return { name: "typing", frames, ...defaultTiming("typing") };
+  return { name: state, frames, ...defaultTiming(state) };
 }
+
+/**
+ * Join two 4-frame typing halves into one 8-frame StripAnim.
+ * Validates counts and ink **before** the caller merges into the sheet (fail closed).
+ */
+export const composeTypingStrips = (a: Img[], b: Img[]): StripAnim => composeStripPair("typing", a, b);
